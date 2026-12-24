@@ -704,7 +704,7 @@ it('keeps aperture mask modal actions outside the scrollable content', async () 
   const footer = within(modal).getByTestId('aperture-mask-modal-footer');
 
   expect(content.style.overflowY).toBe('auto');
-  expect(content.style.minHeight).toBe('0');
+  expect(content.style.minHeight).toBe('0px');
   expect(content).toHaveStyle({
     paddingLeft: '16px',
     paddingRight: '20px',
@@ -3206,13 +3206,13 @@ it('shows PSF and wavefront panels in one image descriptions accordion on large 
     within(imageDescriptionsDetails as HTMLElement).getByText('Wavefront Map')
   ).toBeInTheDocument();
   expect(within(imageDescriptionsDetails as HTMLElement).getByText('Simulated Image')).toHaveStyle({
-    fontSize: '1rem'
+    fontSize: '16px'
   });
   expect(within(imageDescriptionsDetails as HTMLElement).getByText('PSF')).toHaveStyle({
-    fontSize: '1rem'
+    fontSize: '16px'
   });
   expect(within(imageDescriptionsDetails as HTMLElement).getByText('Wavefront Map')).toHaveStyle({
-    fontSize: '1rem'
+    fontSize: '16px'
   });
 
   const psfDescription = screen.getByRole('group', { name: 'PSF description' });
