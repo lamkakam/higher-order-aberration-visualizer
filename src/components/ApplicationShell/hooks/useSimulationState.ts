@@ -22,10 +22,7 @@ import {
   spectralWavelengths,
   type SpectralWavelength
 } from '../lib/defaults';
-import {
-  createFwhmSeeingZernikeSigmaPayload,
-  createDefaultZernikeCoefficients
-} from '../../lib/simulationConfig';
+import { createDefaultZernikeCoefficients } from '../../lib/simulationConfig';
 
 interface UseSimulationStateOptions {
   readonly displayMode: DisplayMode;
@@ -86,15 +83,6 @@ export function useSimulationState({
       ),
     [simulationWavelengths, zernikeCoefficientsByWavelength]
   );
-  const seeingZernikeSigmasByWavelength = useMemo(
-    () =>
-      createFwhmSeeingZernikeSigmaPayload({
-        apertureDiameterMm,
-        fwhmSeeingArcsec: displayMode === 'advanced' ? fwhmSeeingArcsec : 0,
-        zernikeCoefficientsByWavelength: simulationCoefficientsByWavelength
-      }),
-    [apertureDiameterMm, displayMode, fwhmSeeingArcsec, simulationCoefficientsByWavelength]
-  );
   const diagnosticWavelengthNm = isPolychromatic ? selectedWavelength : 550;
 
   useEffect(() => {
@@ -114,7 +102,7 @@ export function useSimulationState({
           wavelengthWeights,
           wavefrontLegendUnit,
           ...(displayMode === 'advanced' && fwhmSeeingArcsec > 0
-            ? { seeingZernikeSigmasByWavelength }
+            ? { fwhmSeeingArcsec }
             : {}),
           zernikeCoefficientsByWavelength: simulationCoefficientsByWavelength
         }),
@@ -157,7 +145,6 @@ export function useSimulationState({
     t,
     targetId,
     wavefrontLegendUnit,
-    seeingZernikeSigmasByWavelength,
     simulationCoefficientsByWavelength,
     wavelengthWeights
   ]);

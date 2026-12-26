@@ -30,6 +30,7 @@ LOGMAR_CHART_WIDEST_ROW_ARCMIN = 450
 JUPITER_502NM_DEFAULT_IMAGE_DIAMETER_FRACTION = 0.7
 POINT_SOURCE_AIRY_DIAMETER_PX = 64
 WIDE_POINT_SOURCE_SAMPLING_MULTIPLIER = 4
+SEEING_REFERENCE_WAVELENGTH_NM = 550
 _DEFAULT_IMAGE_DX_ARCMIN_SENTINEL = object()
 
 
@@ -47,26 +48,20 @@ def compute_simulation(
     ),
     aperture: ApertureSpec | None = None,
     diagnostic_wavelength_nm: float | None = None,
-    seeing_zernike_sigmas_by_wavelength: Sequence[
-        Mapping[tuple[int, int], float]
-    ]
-    | None = None,
-    seeing_sample_count: int = 10,
-    random_seed: int = 0,
+    fwhm_seeing_arcsec: float = 0,
 ) -> OpticalSimulation:
-    """Compute target, PSF, convolved image, and wavefront data."""
+    """Compute target, PSF, convolved image, and wavefront data.
+
+    ``fwhm_seeing_arcsec`` is the long-exposure seeing FWHM at 550 nm.
+    """
 
     resolved_aperture = (aperture or ApertureSpec()).validated()
     validated_channels = _validate_wavelength_channels(
         wavelength_weights,
         zernike_coefficients_by_wavelength,
     )
-    validated_seeing_sigmas = _validate_seeing_sigmas_by_wavelength(
-        wavelength_weights,
-        seeing_zernike_sigmas_by_wavelength,
-        channel_count=len(validated_channels),
-    )
-    _validate_positive_int(seeing_sample_count, "seeing_sample_count")
+    if not math.isfinite(fwhm_seeing_arcsec) or fwhm_seeing_arcsec < 0:
+        raise ValueError("fwhm_seeing_arcsec must be finite and non-negative")
     is_rgb = len(validated_channels) == 3
     default_representative_index = 1 if is_rgb else 0
     sampling_wavelength_nm = validated_channels[default_representative_index][0]
@@ -98,11 +93,7 @@ def compute_simulation(
     pupil_mask = amp > 0
 
     channels = []
-    for index, (
-        channel_wavelength_nm,
-        channel_weight,
-        channel_coefficients,
-    ) in enumerate(validated_channels):
+    for channel_wavelength_nm, channel_weight, channel_coefficients in validated_channels:
         channels.append(
             (
                 channel_wavelength_nm,
@@ -116,27 +107,24 @@ def compute_simulation(
                     image_samples,
                     resolved_image_dx_arcmin,
                 ),
-                _validate_zernike_mapping(validated_seeing_sigmas[index]),
             )
         )
 
     if not is_rgb:
-        wavelength_nm, channel_weight, coefficients, seeing_sigmas = channels[0]
-        psf, wavefront_nm, focused_dx_um = _compute_averaged_psf(
+        wavelength_nm, channel_weight, coefficients = channels[0]
+        psf, wavefront_nm, focused_dx_um = _compute_psf(
             amp,
             r,
             t,
             pupil_mask,
             coefficients,
-            seeing_sigmas,
             wavelength_nm=wavelength_nm,
             aperture_radius_mm=aperture_radius_mm,
             pupil_dx_mm=pupil_dx_mm,
             prysm_image_dx_um=prysm_image_dx_um,
             image_samples=image_samples,
             propagation=propagation,
-            seeing_sample_count=seeing_sample_count,
-            rng=np.random.default_rng(random_seed),
+            fwhm_seeing_arcsec=fwhm_seeing_arcsec,
         )
         x, y = coordinates.make_xy_grid(psf.shape, dx=focused_dx_um)
         target = _make_target(
@@ -150,31 +138,27 @@ def compute_simulation(
         )
         representative_coefficients = coefficients
     else:
-        rng = np.random.default_rng(random_seed)
         channel_results = [
-            _compute_averaged_psf(
+            _compute_psf(
                 amp,
                 r,
                 t,
                 pupil_mask,
                 channel_coefficients,
-                channel_seeing_sigmas,
                 wavelength_nm=channel_wavelength_nm,
                 aperture_radius_mm=aperture_radius_mm,
                 pupil_dx_mm=pupil_dx_mm,
                 prysm_image_dx_um=prysm_image_dx_um,
                 image_samples=image_samples,
                 propagation=propagation,
-                seeing_sample_count=seeing_sample_count,
-                rng=rng,
+                fwhm_seeing_arcsec=fwhm_seeing_arcsec,
             )
-            for channel_wavelength_nm, _, channel_coefficients, channel_seeing_sigmas in channels
+            for channel_wavelength_nm, _, channel_coefficients in channels
         ]
         psf = channel_results[representative_index][0]
         wavefront_nm = channel_results[representative_index][1]
         focused_dx_um = channel_results[representative_index][2]
         representative_coefficients = channels[representative_index][2]
-        representative_seeing_sigmas = channels[representative_index][3]
         x, y = coordinates.make_xy_grid(psf.shape, dx=focused_dx_um)
         if target_id == "jupiter":
             target = _make_jupiter_rgb_target(
@@ -195,7 +179,7 @@ def compute_simulation(
             [
                 _convolve_target(channel_target, channel_psf, target_id, convolution)
                 * channel_weight
-                for channel_target, (channel_psf, _, _), (_, channel_weight, _, _) in zip(
+                for channel_target, (channel_psf, _, _), (_, channel_weight, _) in zip(
                     target_channels,
                     channel_results,
                     channels,
@@ -214,14 +198,12 @@ def compute_simulation(
         t=t,
         pupil_mask=pupil_mask,
         coefficients=representative_coefficients,
-        seeing_sigmas=representative_seeing_sigmas if is_rgb else seeing_sigmas,
         wavelength_nm=representative_wavelength_nm,
         aperture_radius_mm=aperture_radius_mm,
         pupil_dx_mm=pupil_dx_mm,
         image_samples=image_samples,
         propagation=propagation,
-        seeing_sample_count=seeing_sample_count,
-        random_seed=random_seed,
+        fwhm_seeing_arcsec=fwhm_seeing_arcsec,
     )
 
     return OpticalSimulation(
@@ -325,38 +307,6 @@ def _validate_wavelength_channels(
     return sorted(channels, key=lambda channel: channel[0], reverse=True)
 
 
-def _validate_seeing_sigmas_by_wavelength(
-    wavelength_weights: Sequence[tuple[float, float]],
-    seeing_zernike_sigmas_by_wavelength: Sequence[Mapping[tuple[int, int], float]]
-    | None,
-    *,
-    channel_count: int,
-) -> list[Mapping[tuple[int, int], float]]:
-    if seeing_zernike_sigmas_by_wavelength is None:
-        return [{} for _ in range(channel_count)]
-    if len(seeing_zernike_sigmas_by_wavelength) != channel_count:
-        raise ValueError(
-            "seeing_zernike_sigmas_by_wavelength must match wavelength_weights length"
-        )
-    if channel_count == 1:
-        return list(seeing_zernike_sigmas_by_wavelength)
-    wavelength_sigmas = [
-        (float(wavelength_weight[0]), sigmas)
-        for wavelength_weight, sigmas in zip(
-            wavelength_weights,
-            seeing_zernike_sigmas_by_wavelength,
-        )
-    ]
-    return [
-        sigmas
-        for _, sigmas in sorted(
-            wavelength_sigmas,
-            key=lambda wavelength_sigmas_pair: wavelength_sigmas_pair[0],
-            reverse=True,
-        )
-    ]
-
-
 def _resolve_diagnostic_channel_index(
     channels: Sequence[tuple[float, float, Mapping[tuple[int, int], float]]],
     *,
@@ -383,67 +333,6 @@ def _resolve_diagnostic_channel_index(
     )
 
 
-def _compute_averaged_psf(
-    amp: np.ndarray,
-    r: np.ndarray,
-    t: np.ndarray,
-    pupil_mask: np.ndarray,
-    coefficients: Mapping[tuple[int, int], float],
-    seeing_sigmas: Mapping[tuple[int, int], float],
-    *,
-    wavelength_nm: float,
-    aperture_radius_mm: float,
-    pupil_dx_mm: float,
-    prysm_image_dx_um: float,
-    image_samples: int,
-    propagation,
-    seeing_sample_count: int,
-    rng: np.random.Generator,
-) -> tuple[np.ndarray, np.ndarray, float]:
-    psf_sum: np.ndarray | None = None
-    wavefront_sum: np.ndarray | None = None
-    focused_dx_um = 0.0
-    has_seeing = any(sigma != 0 for sigma in seeing_sigmas.values())
-    sample_count = seeing_sample_count if has_seeing else 1
-
-    for _ in range(sample_count):
-        total_coefficients = dict(coefficients)
-        if has_seeing:
-            for key, sigma in seeing_sigmas.items():
-                total_coefficients[key] = total_coefficients.get(key, 0) + sigma * float(
-                    rng.standard_normal()
-                )
-        psf, wavefront_nm, focused_dx_um = _compute_psf(
-            amp,
-            r,
-            t,
-            pupil_mask,
-            total_coefficients,
-            wavelength_nm=wavelength_nm,
-            aperture_radius_mm=aperture_radius_mm,
-            pupil_dx_mm=pupil_dx_mm,
-            prysm_image_dx_um=prysm_image_dx_um,
-            image_samples=image_samples,
-            propagation=propagation,
-        )
-        psf_sum = psf if psf_sum is None else psf_sum + psf
-        wavefront_sum = (
-            wavefront_nm if wavefront_sum is None else wavefront_sum + wavefront_nm
-        )
-
-    if psf_sum is None or wavefront_sum is None:
-        raise ValueError("seeing_sample_count must be a positive integer")
-    averaged_psf = psf_sum / sample_count
-    averaged_psf_sum = averaged_psf.sum()
-    if not np.isfinite(averaged_psf_sum) or averaged_psf_sum <= 0:
-        raise ValueError("PSF energy must be finite and positive")
-    return (
-        averaged_psf / averaged_psf_sum,
-        np.asarray(wavefront_sum / sample_count, dtype=float),
-        focused_dx_um,
-    )
-
-
 def _compute_psf(
     amp: np.ndarray,
     r: np.ndarray,
@@ -457,6 +346,7 @@ def _compute_psf(
     prysm_image_dx_um: float,
     image_samples: int,
     propagation,
+    fwhm_seeing_arcsec: float,
 ) -> tuple[np.ndarray, np.ndarray, float]:
     """Compute a normalized PSF and wavefront for one wavelength."""
 
@@ -492,10 +382,46 @@ def _compute_psf(
         pupil_dx_mm=pupil_dx_mm,
         image_dx_um=float(focused.dx),
     )
+    if fwhm_seeing_arcsec > 0:
+        psf = _apply_long_exposure_seeing(
+            psf,
+            fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+            wavelength_nm=wavelength_nm,
+            image_dx_um=float(focused.dx),
+        )
     psf_sum = psf.sum()
     if not np.isfinite(psf_sum) or psf_sum <= 0:
         raise ValueError("PSF energy must be finite and positive")
     return psf / psf_sum, np.asarray(wavefront_nm, dtype=float), float(focused.dx)
+
+
+def _apply_long_exposure_seeing(
+    psf: np.ndarray,
+    *,
+    fwhm_seeing_arcsec: float,
+    wavelength_nm: float,
+    image_dx_um: float,
+) -> np.ndarray:
+    """Multiply the telescope OTF by the long-exposure Kolmogorov OTF (Fried 1966).
+
+    exp(-3.44 * (wavelength * f / r0)**(5/3)) with r0 = 0.98 * wavelength / FWHM
+    depends only on FWHM * f. FWHM scales as wavelength**(-1/5).
+    """
+
+    channel_fwhm_radians = math.radians(fwhm_seeing_arcsec / 3600) * (
+        wavelength_nm / SEEING_REFERENCE_WAVELENGTH_NM
+    ) ** (-1 / 5)
+    image_dx_radians = math.atan(image_dx_um / (DEFAULT_EFFECTIVE_FOCAL_LENGTH_MM * 1_000))
+    rows, columns = psf.shape
+    # Zero-pad so the seeing halo does not wrap around the image edges.
+    padded_shape = (2 * rows, 2 * columns)
+    frequency = np.hypot(
+        np.fft.fftfreq(padded_shape[0], image_dx_radians)[:, np.newaxis],
+        np.fft.rfftfreq(padded_shape[1], image_dx_radians),
+    )
+    atmospheric_otf = np.exp(-3.44 * (channel_fwhm_radians * frequency / 0.98) ** (5 / 3))
+    blurred = np.fft.irfft2(np.fft.rfft2(psf, padded_shape) * atmospheric_otf, padded_shape)
+    return np.clip(blurred[:rows, :columns], 0, None)
 
 
 def _compute_mtf_diagnostic_psf(
@@ -508,14 +434,12 @@ def _compute_mtf_diagnostic_psf(
     t: np.ndarray,
     pupil_mask: np.ndarray,
     coefficients: Mapping[tuple[int, int], float],
-    seeing_sigmas: Mapping[tuple[int, int], float],
     wavelength_nm: float,
     aperture_radius_mm: float,
     pupil_dx_mm: float,
     image_samples: int,
     propagation,
-    seeing_sample_count: int,
-    random_seed: int,
+    fwhm_seeing_arcsec: float,
 ) -> tuple[np.ndarray, float]:
     mtf_dx_um = _mtf_diagnostic_image_dx_um(
         focused_dx_um,
@@ -524,21 +448,19 @@ def _compute_mtf_diagnostic_psf(
     if mtf_dx_um == focused_dx_um:
         return psf, focused_dx_um
 
-    mtf_psf, _, actual_mtf_dx_um = _compute_averaged_psf(
+    mtf_psf, _, actual_mtf_dx_um = _compute_psf(
         amp,
         r,
         t,
         pupil_mask,
         coefficients,
-        seeing_sigmas,
         wavelength_nm=wavelength_nm,
         aperture_radius_mm=aperture_radius_mm,
         pupil_dx_mm=pupil_dx_mm,
         prysm_image_dx_um=mtf_dx_um,
         image_samples=image_samples,
         propagation=propagation,
-        seeing_sample_count=seeing_sample_count,
-        rng=np.random.default_rng(random_seed),
+        fwhm_seeing_arcsec=fwhm_seeing_arcsec,
     )
     return mtf_psf, actual_mtf_dx_um
 

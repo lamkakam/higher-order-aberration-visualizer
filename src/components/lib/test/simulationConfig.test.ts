@@ -3,7 +3,6 @@ import {
   approximateStrehlRatio,
   calculateDOverR0FromFwhmSeeing,
   computeRmsWavefrontError,
-  createFwhmSeeingZernikeSigmaPayload,
   createDefaultZernikeCoefficients,
   formatApproximateStrehlRatio
 } from '../simulationConfig';
@@ -35,7 +34,7 @@ describe('Strehl ratio helpers', () => {
   });
 });
 
-describe('FWHM seeing payload helper', () => {
+describe('FWHM seeing helper', () => {
   it('calculates D/r0 from aperture, seeing, and wavelength', () => {
     expect(
       calculateDOverR0FromFwhmSeeing({
@@ -56,90 +55,12 @@ describe('FWHM seeing payload helper', () => {
     ).toBe(0);
   });
 
-  it('returns empty sigma maps without mutating user coefficients when seeing is zero', () => {
-    const coefficients = createDefaultZernikeCoefficients();
-    coefficients['4,0'] = 0.2;
-    const payload = [[550, coefficients]] as const;
+  it('scales D/r0 as wavelength to the -6/5 power', () => {
+    const input = { apertureDiameterMm: 200, fwhmSeeingArcsec: 1 };
+    const reference = calculateDOverR0FromFwhmSeeing({ ...input, wavelengthNm: 550 });
 
-    const mixedPayload = createFwhmSeeingZernikeSigmaPayload({
-      apertureDiameterMm: 6,
-      fwhmSeeingArcsec: 0,
-      zernikeCoefficientsByWavelength: payload
-    });
-
-    expect(mixedPayload).toEqual([[550, {}]]);
-    expect(mixedPayload).not.toBe(payload);
-    expect(mixedPayload[0][1]).not.toBe(coefficients);
-    expect(coefficients['4,0']).toBe(0.2);
-  });
-
-  it('adds tilt terms for nonzero seeing while keeping user state separate', () => {
-    const coefficients = createDefaultZernikeCoefficients();
-
-    const mixedPayload = createFwhmSeeingZernikeSigmaPayload({
-      apertureDiameterMm: 6,
-      fwhmSeeingArcsec: 1,
-      zernikeCoefficientsByWavelength: [[550, coefficients]]
-    });
-
-    expect(mixedPayload[0][1]['1,-1']).toBeGreaterThan(0);
-    expect(mixedPayload[0][1]['1,1']).toBeGreaterThan(0);
-    expect(coefficients['1,-1']).toBeUndefined();
-    expect(coefficients['1,1']).toBeUndefined();
-  });
-
-  it('returns sigma-only defocus without root-sum-square mixing', () => {
-    const coefficients = createDefaultZernikeCoefficients();
-    coefficients['2,0'] = 0.125;
-
-    const sigmaPayload = createFwhmSeeingZernikeSigmaPayload({
-      apertureDiameterMm: 6,
-      fwhmSeeingArcsec: 1,
-      zernikeCoefficientsByWavelength: [[550, coefficients]]
-    });
-    const seeingOnlyPayload = createFwhmSeeingZernikeSigmaPayload({
-      apertureDiameterMm: 6,
-      fwhmSeeingArcsec: 1,
-      zernikeCoefficientsByWavelength: [[550, createDefaultZernikeCoefficients()]]
-    });
-    const seeingOnlyDefocus = seeingOnlyPayload[0][1]['2,0'];
-
-    expect(sigmaPayload[0][1]['2,0']).toBeCloseTo(seeingOnlyDefocus);
-    expect(sigmaPayload[0][1]['2,0']).toBeLessThan(0.125);
-    expect(coefficients['2,0']).toBe(0.125);
-  });
-
-  it('does not mutate or mix existing user coefficients into seeing sigmas', () => {
-    const coefficients = createDefaultZernikeCoefficients();
-    coefficients['4,0'] = 0.2;
-
-    const sigmaPayload = createFwhmSeeingZernikeSigmaPayload({
-      apertureDiameterMm: 6,
-      fwhmSeeingArcsec: 1,
-      zernikeCoefficientsByWavelength: [[550, coefficients]]
-    });
-
-    const seeingOnlyPayload = createFwhmSeeingZernikeSigmaPayload({
-      apertureDiameterMm: 6,
-      fwhmSeeingArcsec: 1,
-      zernikeCoefficientsByWavelength: [[550, createDefaultZernikeCoefficients()]]
-    });
-    const seeingOnlySpherical = seeingOnlyPayload[0][1]['4,0'];
-
-    expect(sigmaPayload[0][1]['4,0']).toBeCloseTo(seeingOnlySpherical);
-    expect(coefficients['4,0']).toBe(0.2);
-  });
-
-  it('scales seeing contribution by each wavelength channel', () => {
-    const mixedPayload = createFwhmSeeingZernikeSigmaPayload({
-      apertureDiameterMm: 6,
-      fwhmSeeingArcsec: 1,
-      zernikeCoefficientsByWavelength: [
-        [486, createDefaultZernikeCoefficients()],
-        [656, createDefaultZernikeCoefficients()]
-      ]
-    });
-
-    expect(mixedPayload[0][1]['1,1']).toBeGreaterThan(mixedPayload[1][1]['1,1']);
+    expect(calculateDOverR0FromFwhmSeeing({ ...input, wavelengthNm: 656 }) / reference).toBeCloseTo(
+      (656 / 550) ** (-6 / 5)
+    );
   });
 });
