@@ -76,7 +76,14 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "higher-order-aberration-visualizer-${GITHUB_REF_NAME}-dist.zip" --generate-notes
+        run: |
+          asset="higher-order-aberration-visualizer-${GITHUB_REF_NAME}-dist.zip"
+          # The release already exists if the tag was created from the GitHub Releases page.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$asset" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$asset" --generate-notes
+          fi
 
   deploy-github-pages:
     name: Deploy GitHub Pages
