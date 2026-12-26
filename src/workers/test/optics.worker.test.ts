@@ -51,7 +51,6 @@ describe('optics worker', () => {
   const defaultMonochromaticChannels = {
     diagnosticWavelengthNm: 550,
     wavelengthWeights: [[550, 1]],
-    seeingZernikeSigmasByWavelength: [[550, {}]],
     zernikeCoefficientsByWavelength: [[550, {}]]
   } as const;
 
@@ -285,9 +284,7 @@ describe('optics worker', () => {
       targetId: 'siemensstar',
       wavefrontLegendUnit: 'micron',
       wavelengthWeights: [[550, 1]],
-      seeingZernikeSigmasByWavelength: [[550, {
-        '1,1': 0.12
-      }]],
+      fwhmSeeingArcsec: 1.5,
       zernikeCoefficientsByWavelength: [[550, {
         '2,0': 0.25,
         '4,0': 0
@@ -303,6 +300,7 @@ describe('optics worker', () => {
       expect.stringContaining('simulation = compute_simulation('),
       expect.objectContaining({
         globals: expect.objectContaining({
+          fwhm_seeing_arcsec: 1.5,
           aperture_settings: {
             shape: 'circle',
             rotationDegrees: 0,
@@ -390,7 +388,7 @@ describe('optics worker', () => {
       expect.objectContaining({
         globals: expect.objectContaining({
           wavelength_weights: [[550, 1]],
-          seeing_zernike_sigmas_by_wavelength_input: [[550, {}]],
+          fwhm_seeing_arcsec: 0,
           zernike_coefficients_by_wavelength_input: [[550, {}]]
         })
       })
@@ -407,16 +405,8 @@ describe('optics worker', () => {
     );
     expect(runPythonAsync).toHaveBeenCalledWith(
       expect.stringContaining(
-        'seeing_zernike_sigmas_by_wavelength=seeing_zernike_sigmas_by_wavelength'
+        'fwhm_seeing_arcsec=float(fwhm_seeing_arcsec)'
       ),
-      expect.any(Object)
-    );
-    expect(runPythonAsync).toHaveBeenCalledWith(
-      expect.stringContaining('seeing_sample_count=10'),
-      expect.any(Object)
-    );
-    expect(runPythonAsync).toHaveBeenCalledWith(
-      expect.stringContaining('random_seed=0'),
       expect.any(Object)
     );
   });
@@ -437,11 +427,6 @@ describe('optics worker', () => {
         [550, 1],
         [656, 1],
         [486, 1]
-      ],
-      seeingZernikeSigmasByWavelength: [
-        [550, {}],
-        [656, {}],
-        [486, {}]
       ],
       wavefrontLegendUnit: 'wave',
       zernikeCoefficientsByWavelength: [
