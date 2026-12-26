@@ -41,7 +41,7 @@ describe('CommitSlider', () => {
     const input = screen.getByRole('textbox', { name: 'Defocus' });
     const textField = input.closest('.MuiFormControl-root');
 
-    expect(input).toHaveStyle({ maxWidth: '3em', minWidth: '3em', width: '3em' });
+    expect(input).toHaveStyle({ maxWidth: '48px', minWidth: '48px', width: '48px' });
     expect(textField).toHaveStyle({ flexShrink: '0' });
   });
 
