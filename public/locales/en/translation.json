@@ -182,8 +182,8 @@
     "coefficientLabel": "{{label}} Z({{n}},{{m}}) coefficient",
     "termLabel": "{{label}} Z({{n}},{{m}})",
     "rangeError": "Value must be between {{min}} and {{max}}.",
-    "approxStrehl": "Approx. Strehl Ratio:",
-    "approxStrehlValue": "Approx. Strehl Ratio: {{value}}%",
+    "approxStrehl": "Approx. Strehl Ratio (telescope only):",
+    "approxStrehlValue": "Approx. Strehl Ratio (telescope only): {{value}}%",
     "nameParts": {
       "orderSeparator": " ",
       "orientationLabel": "{{label}} ({{orientation}})",

@@ -10,7 +10,7 @@ import {
 describe('Strehl ratio helpers', () => {
   it('formats all-zero coefficients as 100.0%', () => {
     expect(formatApproximateStrehlRatio(createDefaultZernikeCoefficients())).toBe(
-      'Approx. Strehl Ratio: 100.0%'
+      'Approx. Strehl Ratio (telescope only): 100.0%'
     );
   });
 
@@ -21,7 +21,7 @@ describe('Strehl ratio helpers', () => {
     expect(approximateStrehlRatio(coefficients)).toBeCloseTo(
       Math.exp(-((2 * Math.PI * 0.1) ** 2))
     );
-    expect(formatApproximateStrehlRatio(coefficients)).toBe('Approx. Strehl Ratio: 67.4%');
+    expect(formatApproximateStrehlRatio(coefficients)).toBe('Approx. Strehl Ratio (telescope only): 67.4%');
   });
 
   it('computes RMS wavefront error as root-sum-square', () => {
@@ -30,7 +30,7 @@ describe('Strehl ratio helpers', () => {
     coefficients['4,0'] = 0.2;
 
     expect(computeRmsWavefrontError(coefficients)).toBeCloseTo(Math.sqrt(0.1 ** 2 + 0.2 ** 2));
-    expect(formatApproximateStrehlRatio(coefficients)).toBe('Approx. Strehl Ratio: 13.9%');
+    expect(formatApproximateStrehlRatio(coefficients)).toBe('Approx. Strehl Ratio (telescope only): 13.9%');
   });
 });
 

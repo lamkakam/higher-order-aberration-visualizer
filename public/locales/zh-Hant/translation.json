@@ -182,8 +182,8 @@
     "coefficientLabel": "{{label}} Z({{n}},{{m}}) 係數",
     "termLabel": "{{label}} Z({{n}},{{m}})",
     "rangeError": "值必須介於 {{min}} 和 {{max}} 之間。",
-    "approxStrehl": "近似 Strehl 率：",
-    "approxStrehlValue": "近似 Strehl 率：{{value}}%",
+    "approxStrehl": "近似 Strehl 率（僅望遠鏡）：",
+    "approxStrehlValue": "近似 Strehl 率（僅望遠鏡）：{{value}}%",
     "nameParts": {
       "orderSeparator": "",
       "orientationLabel": "{{label}} ({{orientation}})",

@@ -189,7 +189,7 @@ export function formatApproximateStrehlRatio(
 ): string {
   const value = (approximateStrehlRatio(coefficients) * 100).toFixed(1);
 
-  return t ? t('aberrations.approxStrehlValue', { value }) : `Approx. Strehl Ratio: ${value}%`;
+  return t ? t('aberrations.approxStrehlValue', { value }) : `Approx. Strehl Ratio (telescope only): ${value}%`;
 }
 
 export function createDefaultZernikeCoefficients(): Record<ZernikeCoefficientKey, number> {
