@@ -1726,10 +1726,10 @@ it('switches to short-exposure seeing and requests new snapshots', async () => {
     'aria-pressed',
     'true'
   );
-  expect(screen.queryByRole('button', { name: 'New snapshot' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Regenerate atmospheric turbulence' })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Short exposure' }));
-  expect(screen.getByRole('button', { name: 'New snapshot' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Regenerate atmospheric turbulence' })).toBeDisabled();
 
   const seeingInput = screen.getByRole('textbox', { name: 'FWHM Seeing (arcsecond)' });
   fireEvent.change(seeingInput, { target: { value: '2.00' } });
@@ -1741,7 +1741,7 @@ it('switches to short-exposure seeing and requests new snapshots', async () => {
     expect.objectContaining({ fwhmSeeingArcsec: 2, seeingExposure: 'short', seeingSeed: 0 })
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'New snapshot' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Regenerate atmospheric turbulence' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300);
   });

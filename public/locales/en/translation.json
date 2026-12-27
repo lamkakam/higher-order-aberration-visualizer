@@ -85,7 +85,7 @@
     "seeingExposure": "Seeing Exposure",
     "longExposure": "Long exposure",
     "shortExposure": "Short exposure",
-    "newSeeingSnapshot": "New snapshot",
+    "newSeeingSnapshot": "Regenerate atmospheric turbulence",
     "monochromatic": "Monochromatic",
     "polychromatic": "Polychromatic",
     "polychromaticWavelength": "Wavelengths",

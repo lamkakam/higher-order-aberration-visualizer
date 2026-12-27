@@ -85,7 +85,7 @@
     "seeingExposure": "视宁度曝光方式",
     "longExposure": "长曝光",
     "shortExposure": "短曝光",
-    "newSeeingSnapshot": "新快照",
+    "newSeeingSnapshot": "重新生成大气扰动",
     "monochromatic": "单色",
     "polychromatic": "多色",
     "polychromaticWavelength": "波长",
