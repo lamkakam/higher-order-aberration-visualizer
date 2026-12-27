@@ -1353,7 +1353,7 @@ it('uses Mainland Simplified Chinese terminology for aperture and optics text', 
   expect(screen.getByRole('textbox', { name: '支架数量' })).toBeInTheDocument();
   expect(screen.getByRole('switch', { name: /高斯切趾/u })).toBeInTheDocument();
 
-  expect(document.body).not.toHaveTextContent(/點擴散函數|波前誤差圖|Zernike|光圈|中央遮蔽|高斯變跡/u);
+  expect(document.body).not.toHaveTextContent(/點擴散函數|波陣面誤差圖|Zernike|光圈|中央遮蔽|高斯變跡/u);
 });
 
 it('describes the default simulated image target in plain language', async () => {
@@ -1704,11 +1704,50 @@ it('sends FWHM seeing separately and keeps visible Zernike inputs unchanged', as
           })
         ]
       ],
-      fwhmSeeingArcsec: 1.25
+      fwhmSeeingArcsec: 1.25,
+      seeingExposure: 'long'
     })
   );
   expect(lastPayload?.zernikeCoefficientsByWavelength[0][1]['1,1']).toBeUndefined();
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.200');
+});
+
+it('switches to short-exposure seeing and requests new snapshots', async () => {
+  vi.useFakeTimers();
+  const workerClient = createMockWorkerClient();
+  const computeConvolvedImage = vi.spyOn(workerClient.api, 'computeConvolvedImage');
+  render(<ApplicationShell workerClient={workerClient} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+  expect(screen.getByRole('button', { name: 'Long exposure' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  expect(screen.queryByRole('button', { name: 'Regenerate atmospheric turbulence' })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Short exposure' }));
+  expect(screen.getByRole('button', { name: 'Regenerate atmospheric turbulence' })).toBeDisabled();
+
+  const seeingInput = screen.getByRole('textbox', { name: 'FWHM Seeing (arcsecond)' });
+  fireEvent.change(seeingInput, { target: { value: '2.00' } });
+  fireEvent.blur(seeingInput);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  expect(computeConvolvedImage).toHaveBeenLastCalledWith(
+    expect.objectContaining({ fwhmSeeingArcsec: 2, seeingExposure: 'short', seeingSeed: 0 })
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Regenerate atmospheric turbulence' }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  expect(computeConvolvedImage).toHaveBeenLastCalledWith(
+    expect.objectContaining({ fwhmSeeingArcsec: 2, seeingExposure: 'short', seeingSeed: 1 })
+  );
 });
 
 it('does not show wavelength tabs in Basic Mode or Advanced Monochromatic mode', async () => {
@@ -3386,7 +3425,9 @@ it('shows the legend unit selector at the bottom of the wavefront map card in ad
   );
   const wavefrontCard = within(screen.getByRole('group', { name: 'Wavefront Map description' }));
   expect(
-    wavefrontCard.getByText('The rendered wavefront map for the current Zernike aberration values.')
+    wavefrontCard.getByText(
+      'The rendered wavefront map for the current Zernike aberration values, plus the atmosphere when short-exposure seeing is used.'
+    )
   ).toBeInTheDocument();
   expect(wavefrontCard.getByText('Legend Unit')).toBeInTheDocument();
   expect(wavefrontCard.getByRole('button', { name: 'Wave' })).toHaveClass('MuiButton-contained');

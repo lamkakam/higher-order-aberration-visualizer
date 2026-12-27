@@ -5,6 +5,7 @@ import type { WorkerClient } from '../../../workers/client';
 import type {
   ApertureSettings,
   AdvancedDiagnosticImage,
+  SeeingExposure,
   SpectralMode,
   SupportedTargetId,
   WavefrontLegendUnit,
@@ -53,6 +54,8 @@ export function useSimulationState({
     useState<AdvancedDiagnosticImage>('wavefront_map');
   const [apertureDiameterMm, setApertureDiameterMm] = useState(defaultApertureDiameterMm);
   const [fwhmSeeingArcsec, setFwhmSeeingArcsec] = useState(0);
+  const [seeingExposure, setSeeingExposure] = useState<SeeingExposure>('long');
+  const [seeingSeed, setSeeingSeed] = useState(0);
   const [apertureSettings, setApertureSettings] = useState(defaultApertureSettings);
   const [targetId, setTargetId] = useState<SupportedTargetId>(defaultTargetId);
   const [zernikeCoefficientsByWavelength, setZernikeCoefficientsByWavelength] = useState(
@@ -102,7 +105,7 @@ export function useSimulationState({
           wavelengthWeights,
           wavefrontLegendUnit,
           ...(displayMode === 'advanced' && fwhmSeeingArcsec > 0
-            ? { fwhmSeeingArcsec }
+            ? { fwhmSeeingArcsec, seeingExposure, seeingSeed }
             : {}),
           zernikeCoefficientsByWavelength: simulationCoefficientsByWavelength
         }),
@@ -140,6 +143,8 @@ export function useSimulationState({
     displayMode,
     effectiveSpectralMode,
     fwhmSeeingArcsec,
+    seeingExposure,
+    seeingSeed,
     showScaleBar,
     setDiagnostics,
     t,
@@ -223,6 +228,10 @@ export function useSimulationState({
     }
   }, []);
 
+  const requestNewSeeingSnapshot = useCallback(() => {
+    setSeeingSeed((currentSeed) => currentSeed + 1);
+  }, []);
+
   const renderApertureMask = useCallback(
     (nextApertureSettings: ApertureSettings) =>
       client.api.renderApertureMask(nextApertureSettings),
@@ -242,15 +251,18 @@ export function useSimulationState({
     isWorkerInitializing,
     fwhmSeeingArcsec,
     renderApertureMask,
+    requestNewSeeingSnapshot,
     resetAllZernikeCoefficientsByWavelength,
     resetZernikeCoefficients,
     result,
+    seeingExposure,
     selectedWavelength,
     setApertureDiameterMm,
     setApertureSettings,
     setAdvancedDiagnosticImage,
     setSelectedWavelength,
     setFwhmSeeingArcsec,
+    setSeeingExposure,
     setShowScaleBar,
     setSyncWavelengthCoefficients,
     setTargetId,

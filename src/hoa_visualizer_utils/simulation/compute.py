@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from typing import Mapping, Sequence, cast
 
 import numpy as np
@@ -49,10 +50,14 @@ def compute_simulation(
     aperture: ApertureSpec | None = None,
     diagnostic_wavelength_nm: float | None = None,
     fwhm_seeing_arcsec: float = 0,
+    seeing_exposure: str = "long",
+    seeing_seed: int = 0,
 ) -> OpticalSimulation:
     """Compute target, PSF, convolved image, and wavefront data.
 
-    ``fwhm_seeing_arcsec`` is the long-exposure seeing FWHM at 550 nm.
+    ``fwhm_seeing_arcsec`` is the long-exposure seeing FWHM at 550 nm. With
+    ``seeing_exposure="short"`` it sets the strength of one frozen, tilt-removed
+    atmosphere snapshot selected by ``seeing_seed``.
     """
 
     resolved_aperture = (aperture or ApertureSpec()).validated()
@@ -62,6 +67,10 @@ def compute_simulation(
     )
     if not math.isfinite(fwhm_seeing_arcsec) or fwhm_seeing_arcsec < 0:
         raise ValueError("fwhm_seeing_arcsec must be finite and non-negative")
+    if seeing_exposure not in {"long", "short"}:
+        raise ValueError("seeing_exposure must be 'long' or 'short'")
+    if not isinstance(seeing_seed, int) or seeing_seed < 0:
+        raise ValueError("seeing_seed must be a non-negative integer")
     is_rgb = len(validated_channels) == 3
     default_representative_index = 1 if is_rgb else 0
     sampling_wavelength_nm = validated_channels[default_representative_index][0]
@@ -91,6 +100,15 @@ def compute_simulation(
     aperture_radius_mm = entrance_pupil_diameter_mm / 2
     amp = resolved_aperture.amplitude(aperture_radius_mm, xi, eta, r)
     pupil_mask = amp > 0
+    atmosphere_nm: np.ndarray | None = None
+    if seeing_exposure == "short" and fwhm_seeing_arcsec > 0:
+        atmosphere_nm = _short_exposure_atmosphere_nm(
+            pupil_samples,
+            seeing_seed,
+            entrance_pupil_diameter_mm=entrance_pupil_diameter_mm,
+            fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+        )
+    long_exposure_fwhm_arcsec = fwhm_seeing_arcsec if seeing_exposure == "long" else 0
 
     channels = []
     for channel_wavelength_nm, channel_weight, channel_coefficients in validated_channels:
@@ -124,7 +142,8 @@ def compute_simulation(
             prysm_image_dx_um=prysm_image_dx_um,
             image_samples=image_samples,
             propagation=propagation,
-            fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+            long_exposure_fwhm_arcsec=long_exposure_fwhm_arcsec,
+            atmosphere_nm=atmosphere_nm,
         )
         x, y = coordinates.make_xy_grid(psf.shape, dx=focused_dx_um)
         target = _make_target(
@@ -151,7 +170,8 @@ def compute_simulation(
                 prysm_image_dx_um=prysm_image_dx_um,
                 image_samples=image_samples,
                 propagation=propagation,
-                fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+                long_exposure_fwhm_arcsec=long_exposure_fwhm_arcsec,
+                atmosphere_nm=atmosphere_nm,
             )
             for channel_wavelength_nm, _, channel_coefficients in channels
         ]
@@ -203,7 +223,8 @@ def compute_simulation(
         pupil_dx_mm=pupil_dx_mm,
         image_samples=image_samples,
         propagation=propagation,
-        fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+        long_exposure_fwhm_arcsec=long_exposure_fwhm_arcsec,
+        atmosphere_nm=atmosphere_nm,
     )
 
     return OpticalSimulation(
@@ -346,7 +367,8 @@ def _compute_psf(
     prysm_image_dx_um: float,
     image_samples: int,
     propagation,
-    fwhm_seeing_arcsec: float,
+    long_exposure_fwhm_arcsec: float,
+    atmosphere_nm: np.ndarray | None,
 ) -> tuple[np.ndarray, np.ndarray, float]:
     """Compute a normalized PSF and wavefront for one wavelength."""
 
@@ -360,6 +382,8 @@ def _compute_psf(
             * wavelength_nm
             * polynomials.zernike_nm(n, m, normalized_radius, t, norm=True)
         )
+    if atmosphere_nm is not None:
+        wavefront_nm += atmosphere_nm
     wavefront_nm = np.where(pupil_mask, wavefront_nm, 0)
 
     pupil = propagation.Wavefront.from_amp_and_phase(
@@ -382,10 +406,10 @@ def _compute_psf(
         pupil_dx_mm=pupil_dx_mm,
         image_dx_um=float(focused.dx),
     )
-    if fwhm_seeing_arcsec > 0:
+    if long_exposure_fwhm_arcsec > 0:
         psf = _apply_long_exposure_seeing(
             psf,
-            fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+            fwhm_seeing_arcsec=long_exposure_fwhm_arcsec,
             wavelength_nm=wavelength_nm,
             image_dx_um=float(focused.dx),
         )
@@ -424,6 +448,59 @@ def _apply_long_exposure_seeing(
     return np.clip(blurred[:rows, :columns], 0, None)
 
 
+def _short_exposure_atmosphere_nm(
+    pupil_samples: int,
+    seed: int,
+    *,
+    entrance_pupil_diameter_mm: float,
+    fwhm_seeing_arcsec: float,
+) -> np.ndarray:
+    """Scale the unit phase screen to an optical path difference for this seeing.
+
+    The path difference is the same at every wavelength, so all channels share it.
+    """
+
+    r0_mm = (
+        0.98
+        * SEEING_REFERENCE_WAVELENGTH_NM
+        * 1e-6
+        / math.radians(fwhm_seeing_arcsec / 3600)
+    )
+    phase_to_nm = SEEING_REFERENCE_WAVELENGTH_NM / (2 * math.pi)
+    d_over_r0 = entrance_pupil_diameter_mm / r0_mm
+    return _unit_phase_screen(pupil_samples, seed) * d_over_r0 ** (5 / 6) * phase_to_nm
+
+
+@lru_cache(maxsize=1)
+def _unit_phase_screen(pupil_samples: int, seed: int) -> np.ndarray:
+    """Return a Kolmogorov phase screen in radians for D/r0 = 1, without tilt.
+
+    Filters white noise by the square root of the phase power spectrum
+    0.0229 * f**(-11/3), with f in cycles per aperture diameter. The grid spans two
+    apertures to limit periodic wrap-around and the loss of large-scale turbulence.
+    """
+
+    position = np.linspace(-1, 1, pupil_samples)
+    grid_samples = 2 * pupil_samples
+    grid_width = grid_samples / (pupil_samples - 1)
+    frequency = np.fft.fftfreq(grid_samples, grid_width / grid_samples)
+    radial_frequency = np.hypot(frequency[:, np.newaxis], frequency)
+    radial_frequency[0, 0] = np.inf
+    amplitude = math.sqrt(0.0229) * radial_frequency ** (-11 / 6) / grid_width
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal(amplitude.shape) + 1j * rng.standard_normal(amplitude.shape)
+    screen = np.fft.fft2(noise * amplitude).real[:pupil_samples, :pupil_samples]
+
+    # Fit and remove piston and tilt over the full aperture so the image stays centered.
+    x, y = np.meshgrid(position, position)
+    basis = np.stack([np.ones_like(x), x, y], axis=-1)
+    inside = x**2 + y**2 <= 1
+    fit = np.linalg.lstsq(basis[inside], screen[inside], rcond=None)[0]
+    screen = screen - basis @ fit
+    screen.flags.writeable = False
+    return screen
+
+
 def _compute_mtf_diagnostic_psf(
     psf: np.ndarray,
     *,
@@ -439,7 +516,8 @@ def _compute_mtf_diagnostic_psf(
     pupil_dx_mm: float,
     image_samples: int,
     propagation,
-    fwhm_seeing_arcsec: float,
+    long_exposure_fwhm_arcsec: float,
+    atmosphere_nm: np.ndarray | None,
 ) -> tuple[np.ndarray, float]:
     mtf_dx_um = _mtf_diagnostic_image_dx_um(
         focused_dx_um,
@@ -460,7 +538,8 @@ def _compute_mtf_diagnostic_psf(
         prysm_image_dx_um=mtf_dx_um,
         image_samples=image_samples,
         propagation=propagation,
-        fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+        long_exposure_fwhm_arcsec=long_exposure_fwhm_arcsec,
+        atmosphere_nm=atmosphere_nm,
     )
     return mtf_psf, actual_mtf_dx_um
 

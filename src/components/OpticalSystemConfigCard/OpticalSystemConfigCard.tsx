@@ -2,7 +2,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import FormControl from '@mui/material/FormControl';
 import NativeSelect from '@mui/material/NativeSelect';
@@ -19,24 +18,22 @@ import type {
   SupportedTargetId
 } from '../../types/domain';
 import type { ApertureMaskResult } from '../../workers/types';
-import { CommitSlider } from '../CommitSlider';
 import type { DisplayMode } from '../SettingsDrawer';
 import { NumberField } from '../NumberField';
-import { calculateDOverR0FromFwhmSeeing, targetOptions } from '../lib/simulationConfig';
+import { targetOptions } from '../lib/simulationConfig';
 import { ApertureMaskModal } from './ApertureMaskModal';
 import { formatApertureSummary } from './apertureMaskRules';
+import { ControlRow } from './ControlRow';
 
 interface OpticalSystemConfigCardProps {
   readonly apertureDiameterMm: number;
   readonly apertureSettings: ApertureSettings;
   readonly displayMode: DisplayMode;
-  readonly fwhmSeeingArcsec: number;
-  readonly selectedDisplayWavelengthNm: number;
+  readonly seeingControls: ReactNode;
   readonly spectralMode: SpectralMode;
   readonly targetId: SupportedTargetId;
   readonly onApertureChange: (value: number) => void;
   readonly onApertureSettingsChange: (value: ApertureSettings) => void;
-  readonly onFwhmSeeingArcsecChange: (value: number) => void;
   readonly onRenderApertureMask: (value: ApertureSettings) => Promise<ApertureMaskResult>;
   readonly onSpectralModeChange: (value: SpectralMode) => void;
   readonly onTargetChange: (value: SupportedTargetId) => void;
@@ -46,13 +43,11 @@ export function OpticalSystemConfigCard({
   apertureDiameterMm,
   apertureSettings,
   displayMode,
-  fwhmSeeingArcsec,
-  selectedDisplayWavelengthNm,
+  seeingControls,
   spectralMode,
   targetId,
   onApertureChange,
   onApertureSettingsChange,
-  onFwhmSeeingArcsecChange,
   onRenderApertureMask,
   onSpectralModeChange,
   onTargetChange
@@ -61,11 +56,6 @@ export function OpticalSystemConfigCard({
   const apertureHasError = !Number.isFinite(apertureDiameterMm) || apertureDiameterMm < 0.5;
   const accordionId = useId();
   const [isApertureModalOpen, setIsApertureModalOpen] = useState(false);
-  const dOverR0 = calculateDOverR0FromFwhmSeeing({
-    apertureDiameterMm,
-    fwhmSeeingArcsec,
-    wavelengthNm: selectedDisplayWavelengthNm
-  });
 
   function handleTargetChange(event: ChangeEvent<HTMLSelectElement>) {
     onTargetChange(event.target.value as SupportedTargetId);
@@ -186,40 +176,7 @@ export function OpticalSystemConfigCard({
                   </ToggleButton>
                 </ToggleButtonGroup>
               </ControlRow>
-              <ControlRow
-                labelContent={
-                  <Stack spacing={0.5}>
-                    <Typography id="fwhm-seeing-label" variant="subtitle2" component="p">
-                      {t('opticalSystem.fwhmSeeingArcsec')}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {t('opticalSystem.dOverR0', { value: dOverR0.toFixed(2) })}
-                    </Typography>
-                  </Stack>
-                }
-              >
-                <CommitSlider
-                  ariaLabel={t('opticalSystem.fwhmSeeingArcsec')}
-                  label=""
-                  min={0}
-                  max={5}
-                  step={0.01}
-                  value={fwhmSeeingArcsec}
-                  input={{
-                    formatValue: (value) => value.toFixed(2),
-                    parseDraft: Number,
-                    isDraftAllowed: (draft) => /^\d*(?:\.\d{0,2})?$/.test(draft),
-                    isValidDraft: (_draft, parsedValue) =>
-                      Number.isFinite(parsedValue) && parsedValue >= 0 && parsedValue <= 5,
-                    inputMode: 'decimal',
-                    inputMin: 0,
-                    inputMax: 5,
-                    inputStep: 0.01
-                  }}
-                  roundValue={(value) => Math.round(value * 100) / 100}
-                  onCommit={onFwhmSeeingArcsecChange}
-                />
-              </ControlRow>
+              {seeingControls}
             </Stack>
           ) : undefined}
         </Stack>
@@ -239,43 +196,3 @@ export function OpticalSystemConfigCard({
     </Accordion>
   );
 }
-
-interface ControlRowProps {
-  readonly htmlFor?: string;
-  readonly label?: string;
-  readonly labelContent?: ReactNode;
-  readonly children: ReactNode;
-}
-
-function ControlRow({ htmlFor, label, labelContent, children }: ControlRowProps) {
-  return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: {
-          xs: '1fr',
-          sm: 'minmax(9rem, 0.75fr) minmax(0, 1.25fr)'
-        },
-        alignItems: 'center',
-        columnGap: 1.5,
-        rowGap: 0.75
-      }}
-    >
-      {htmlFor ? (
-        <Box component="label" htmlFor={htmlFor} sx={controlRowLabelSx}>
-          {label}
-        </Box>
-      ) : (
-        <Box sx={controlRowLabelSx}>{labelContent}</Box>
-      )}
-      {children}
-    </Box>
-  );
-}
-
-const controlRowLabelSx = {
-  color: 'text.secondary',
-  fontSize: '0.875rem',
-  fontWeight: 500,
-  lineHeight: 1.4
-};

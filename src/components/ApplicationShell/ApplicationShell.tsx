@@ -11,7 +11,7 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import i18n, { resolveSupportedLanguage, type SupportedLanguageCode } from '../../i18n';
 import type { WorkerClient } from '../../workers/client';
 import { AppHeader } from '../AppHeader';
-import { OpticalSystemConfigCard } from '../OpticalSystemConfigCard';
+import { OpticalSystemConfigCard, SeeingControls } from '../OpticalSystemConfigCard';
 import {
   SettingsDrawer,
   type DisplayMode,
@@ -156,15 +156,23 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
                 apertureDiameterMm={simulation.apertureDiameterMm}
                 apertureSettings={simulation.apertureSettings}
                 displayMode={displayMode}
-                fwhmSeeingArcsec={simulation.fwhmSeeingArcsec}
-                selectedDisplayWavelengthNm={
-                  simulation.isPolychromatic ? simulation.selectedWavelength : 550
+                seeingControls={
+                  <SeeingControls
+                    apertureDiameterMm={simulation.apertureDiameterMm}
+                    fwhmSeeingArcsec={simulation.fwhmSeeingArcsec}
+                    seeingExposure={simulation.seeingExposure}
+                    selectedDisplayWavelengthNm={
+                      simulation.isPolychromatic ? simulation.selectedWavelength : 550
+                    }
+                    onFwhmSeeingArcsecChange={simulation.setFwhmSeeingArcsec}
+                    onNewSnapshot={simulation.requestNewSeeingSnapshot}
+                    onSeeingExposureChange={simulation.setSeeingExposure}
+                  />
                 }
                 spectralMode={simulation.spectralMode}
                 targetId={simulation.targetId}
                 onApertureChange={simulation.setApertureDiameterMm}
                 onApertureSettingsChange={simulation.setApertureSettings}
-                onFwhmSeeingArcsecChange={simulation.setFwhmSeeingArcsec}
                 onRenderApertureMask={simulation.renderApertureMask}
                 onSpectralModeChange={simulation.updateSpectralMode}
                 onTargetChange={simulation.setTargetId}
