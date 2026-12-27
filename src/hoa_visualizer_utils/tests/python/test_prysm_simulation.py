@@ -148,98 +148,120 @@ def test_compute_simulation_normalizes_psf_and_records_metadata() -> None:
     assert simulation.inputs.aperture == ApertureSpec()
 
 
-def test_compute_simulation_zero_seeing_sigma_matches_single_psf_behavior() -> None:
-    baseline = compute_simulation(
-        10,
-        {(4, 0): 0.1},
-        "siemensstar",
-        pupil_samples=32,
-        image_samples=64,
+def _long_exposure_otf(
+    normalized_frequency: np.ndarray,
+    *,
+    aperture_diameter_mm: float,
+    wavelength_nm: float,
+    fwhm_seeing_arcsec: float,
+) -> np.ndarray:
+    """Independent Fried OTF for a clear circular aperture, in units of D / wavelength."""
+
+    r0_mm = 0.98 * wavelength_nm * 1e-6 / math.radians(fwhm_seeing_arcsec / 3600)
+    telescope = (2 / np.pi) * (
+        np.arccos(normalized_frequency)
+        - normalized_frequency * np.sqrt(1 - normalized_frequency**2)
+    )
+    atmosphere = np.exp(
+        -3.44 * (normalized_frequency * aperture_diameter_mm / r0_mm) ** (5 / 3)
+    )
+    return telescope * atmosphere
+
+
+def _azimuthal_fwhm_arcsec(simulation) -> float:
+    psf = simulation.psf
+    y, x = np.indices(psf.shape)
+    radius = np.hypot(x - psf.shape[1] // 2, y - psf.shape[0] // 2)
+    bins = radius.astype(int).ravel()
+    counts = np.bincount(bins)
+    profile = np.bincount(bins, psf.ravel()) / counts
+    radii = np.bincount(bins, radius.ravel()) / counts
+    index = int(np.argmax(profile < profile[0] / 2))
+    half_radius = np.interp(
+        profile[0] / 2,
+        [profile[index], profile[index - 1]],
+        [radii[index], radii[index - 1]],
+    )
+    return 2 * half_radius * simulation.sampling.image_dx_arcmin * 60
+
+
+def test_zero_seeing_matches_omitted_seeing() -> None:
+    kwargs = {"pupil_samples": 32, "image_samples": 64}
+    baseline = compute_simulation(10, {(4, 0): 0.1}, "siemensstar", **kwargs)
+    zero = compute_simulation(
+        10, {(4, 0): 0.1}, "siemensstar", fwhm_seeing_arcsec=0, **kwargs
     )
 
-    sampled = _compute_simulation(
-        10,
-        [(550, 1)],
-        [{(4, 0): 0.1}],
-        "siemensstar",
-        pupil_samples=32,
-        image_samples=64,
-        seeing_zernike_sigmas_by_wavelength=[{(4, 0): 0}],
-        seeing_sample_count=10,
-        random_seed=0,
-    )
-
-    np.testing.assert_allclose(sampled.psf, baseline.psf)
-    np.testing.assert_allclose(sampled.wavefront_nm, baseline.wavefront_nm)
+    np.testing.assert_array_equal(zero.psf, baseline.psf)
+    np.testing.assert_array_equal(zero.convolved_image, baseline.convolved_image)
 
 
-def test_compute_simulation_sampled_seeing_is_deterministic_for_seed() -> None:
-    kwargs = {
-        "pupil_samples": 32,
-        "image_samples": 64,
-        "seeing_zernike_sigmas_by_wavelength": [{(4, 0): 0.2}],
-        "seeing_sample_count": 3,
-        "random_seed": 123,
-    }
-
-    first = _compute_simulation(10, [(550, 1)], [{}], "siemensstar", **kwargs)
-    second = _compute_simulation(10, [(550, 1)], [{}], "siemensstar", **kwargs)
-
-    np.testing.assert_allclose(first.psf, second.psf)
-    np.testing.assert_allclose(first.wavefront_nm, second.wavefront_nm)
-
-
-def test_compute_simulation_sampled_seeing_changes_with_seed() -> None:
-    first = _compute_simulation(
-        10,
-        [(550, 1)],
-        [{}],
-        "siemensstar",
-        pupil_samples=32,
-        image_samples=64,
-        seeing_zernike_sigmas_by_wavelength=[{(4, 0): 0.2}],
-        seeing_sample_count=3,
-        random_seed=123,
-    )
-    second = _compute_simulation(
-        10,
-        [(550, 1)],
-        [{}],
-        "siemensstar",
-        pupil_samples=32,
-        image_samples=64,
-        seeing_zernike_sigmas_by_wavelength=[{(4, 0): 0.2}],
-        seeing_sample_count=3,
-        random_seed=456,
-    )
-
-    assert not np.allclose(first.psf, second.psf)
-
-
-def test_compute_simulation_rejects_non_positive_seeing_sample_count() -> None:
-    with pytest.raises(ValueError, match="seeing_sample_count"):
-        _compute_simulation(
+@pytest.mark.parametrize("fwhm_seeing_arcsec", [-1, math.nan, math.inf])
+def test_compute_simulation_rejects_invalid_seeing(fwhm_seeing_arcsec: float) -> None:
+    with pytest.raises(ValueError, match="fwhm_seeing_arcsec"):
+        compute_simulation(
             10,
-            [(550, 1)],
-            [{}],
+            {},
             "siemensstar",
             pupil_samples=32,
             image_samples=64,
-            seeing_sample_count=0,
+            fwhm_seeing_arcsec=fwhm_seeing_arcsec,
         )
 
 
-def test_sampled_seeing_keeps_psf_normalized_and_convolved_output_valid() -> None:
-    simulation = _compute_simulation(
-        10,
-        [(550, 1)],
-        [{}],
-        "siemensstar",
-        pupil_samples=32,
-        image_samples=64,
-        seeing_zernike_sigmas_by_wavelength=[{(4, 0): 0.2}],
-        seeing_sample_count=4,
-        random_seed=123,
+@pytest.mark.parametrize("fwhm_seeing_arcsec", [0.5, 1, 3, 5])
+def test_long_exposure_seeing_mtf_matches_fried_theory(fwhm_seeing_arcsec: float) -> None:
+    aperture_diameter_mm = 200
+    simulation = compute_simulation(
+        aperture_diameter_mm,
+        {},
+        "wide_point_source",
+        pupil_samples=256,
+        image_samples=512,
+        fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+    )
+    normalized_frequency = np.linspace(0.05, 0.9, 18)
+    cutoff_cycles_per_mm = aperture_diameter_mm / (
+        550e-6 * DEFAULT_EFFECTIVE_FOCAL_LENGTH_MM
+    )
+    expected = _long_exposure_otf(
+        normalized_frequency,
+        aperture_diameter_mm=aperture_diameter_mm,
+        wavelength_nm=550,
+        fwhm_seeing_arcsec=fwhm_seeing_arcsec,
+    )
+
+    for mtf in (simulation.mtf.x_mtf, simulation.mtf.y_mtf):
+        actual = np.interp(
+            normalized_frequency * cutoff_cycles_per_mm,
+            simulation.mtf.spatial_frequency_cycles_per_mm,
+            mtf,
+        )
+        np.testing.assert_allclose(actual, expected, atol=0.01)
+
+
+def test_seeing_limited_psf_has_requested_fwhm() -> None:
+    simulation = compute_simulation(
+        2000,
+        {},
+        "wide_point_source",
+        pupil_samples=256,
+        image_samples=512,
+        image_dx_arcmin=0.05 / 60,
+        fwhm_seeing_arcsec=3,
+    )
+
+    assert _azimuthal_fwhm_arcsec(simulation) == pytest.approx(3, rel=0.02)
+
+
+def test_seeing_keeps_psf_normalized_and_output_valid() -> None:
+    simulation = compute_simulation(
+        200,
+        {(3, 1): 0.1},
+        "jupiter",
+        pupil_samples=64,
+        image_samples=128,
+        fwhm_seeing_arcsec=2,
     )
 
     assert np.isclose(simulation.psf.sum(), 1.0)
@@ -248,31 +270,34 @@ def test_sampled_seeing_keeps_psf_normalized_and_convolved_output_valid() -> Non
     assert simulation.convolved_image.max() <= 1
 
 
-def test_sampled_seeing_wavefront_is_average_total_wavefront() -> None:
-    telescope_coefficients = {(4, 0): 0.1}
-    seeing_sigmas = {(4, 0): 0.2}
-    simulation = _compute_simulation(
-        10,
-        [(550, 1)],
-        [telescope_coefficients],
-        "siemensstar",
-        pupil_samples=32,
-        image_samples=64,
-        seeing_zernike_sigmas_by_wavelength=[seeing_sigmas],
-        seeing_sample_count=3,
-        random_seed=123,
-    )
-    rng = np.random.default_rng(123)
-    average_draw = float(rng.standard_normal(3).mean())
-    expected = compute_simulation(
-        10,
-        {(4, 0): telescope_coefficients[(4, 0)] + seeing_sigmas[(4, 0)] * average_draw},
-        "siemensstar",
-        pupil_samples=32,
-        image_samples=64,
-    )
+def test_seeing_leaves_telescope_wavefront_unchanged() -> None:
+    args = (200, {(4, 0): 0.1}, "siemensstar")
+    kwargs = {"pupil_samples": 32, "image_samples": 64}
+    baseline = compute_simulation(*args, **kwargs)
+    seeing = compute_simulation(*args, fwhm_seeing_arcsec=2, **kwargs)
 
-    np.testing.assert_allclose(simulation.wavefront_nm, expected.wavefront_nm)
+    np.testing.assert_array_equal(seeing.wavefront_nm, baseline.wavefront_nm)
+
+
+def test_rgb_seeing_is_centered_and_scales_with_wavelength() -> None:
+    fwhms = {}
+    for wavelength_nm in (656, 550, 486):
+        simulation = _compute_simulation(
+            2000,
+            [(550, 1), (656, 1), (486, 1)],
+            [{}, {}, {}],
+            "wide_point_source",
+            pupil_samples=256,
+            image_samples=512,
+            image_dx_arcmin=0.05 / 60,
+            diagnostic_wavelength_nm=wavelength_nm,
+            fwhm_seeing_arcsec=3,
+        )
+        assert np.unravel_index(simulation.psf.argmax(), simulation.psf.shape) == (256, 256)
+        fwhms[wavelength_nm] = _azimuthal_fwhm_arcsec(simulation)
+
+    assert fwhms[486] / fwhms[550] == pytest.approx((486 / 550) ** -0.2, rel=0.005)
+    assert fwhms[656] / fwhms[550] == pytest.approx((656 / 550) ** -0.2, rel=0.005)
 
 
 def test_compute_simulation_monochrome_contract_stays_2d() -> None:
