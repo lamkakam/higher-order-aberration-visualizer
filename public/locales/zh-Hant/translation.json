@@ -20,7 +20,7 @@
     "basic": "基本",
     "advanced": "進階",
     "advancedDiagnosticImage": "進階顯示中的分析影像",
-    "wavefrontMap": "波前誤差圖",
+    "wavefrontMap": "波陣面誤差圖",
     "mtf": "MTF",
     "showScaleBar": "顯示比例尺"
   },
@@ -64,9 +64,9 @@
     "psf": "點瀰散函數",
     "psfDescription": "目前光學系統的點瀰散函數算繪結果。",
     "psfAlt": "點瀰散函數算繪圖",
-    "wavefrontMap": "波前誤差圖",
-    "wavefrontDescription": "目前 Zernike 像差值的波前誤差算繪結果；使用短曝光視寧度時，也包含大氣造成的誤差。",
-    "wavefrontAlt": "波前誤差算繪結果",
+    "wavefrontMap": "波陣面誤差圖",
+    "wavefrontDescription": "目前 Zernike 像差值的波陣面誤差算繪結果；使用短曝光視寧度時，也包含大氣造成的誤差。",
+    "wavefrontAlt": "波陣面誤差算繪結果",
     "mtf": "MTF",
     "mtfDescription": "目前光學系統的調制傳遞函數。x 軸表示相對於道威斯極限(Dawes' Limit)的空間頻率。虛線表示具有相同口徑、無中央遮蔽之理想光學系統的 MTF 曲線。",
     "mtfAlt": "調制傳遞函數算繪圖"

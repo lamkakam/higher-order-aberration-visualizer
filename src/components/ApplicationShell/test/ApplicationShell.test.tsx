@@ -1353,7 +1353,7 @@ it('uses Mainland Simplified Chinese terminology for aperture and optics text', 
   expect(screen.getByRole('textbox', { name: '支架数量' })).toBeInTheDocument();
   expect(screen.getByRole('switch', { name: /高斯切趾/u })).toBeInTheDocument();
 
-  expect(document.body).not.toHaveTextContent(/點擴散函數|波前誤差圖|Zernike|光圈|中央遮蔽|高斯變跡/u);
+  expect(document.body).not.toHaveTextContent(/點擴散函數|波陣面誤差圖|Zernike|光圈|中央遮蔽|高斯變跡/u);
 });
 
 it('describes the default simulated image target in plain language', async () => {
