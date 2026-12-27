@@ -1704,11 +1704,50 @@ it('sends FWHM seeing separately and keeps visible Zernike inputs unchanged', as
           })
         ]
       ],
-      fwhmSeeingArcsec: 1.25
+      fwhmSeeingArcsec: 1.25,
+      seeingExposure: 'long'
     })
   );
   expect(lastPayload?.zernikeCoefficientsByWavelength[0][1]['1,1']).toBeUndefined();
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.200');
+});
+
+it('switches to short-exposure seeing and requests new snapshots', async () => {
+  vi.useFakeTimers();
+  const workerClient = createMockWorkerClient();
+  const computeConvolvedImage = vi.spyOn(workerClient.api, 'computeConvolvedImage');
+  render(<ApplicationShell workerClient={workerClient} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+  expect(screen.getByRole('button', { name: 'Long exposure' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  expect(screen.queryByRole('button', { name: 'New snapshot' })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Short exposure' }));
+  expect(screen.getByRole('button', { name: 'New snapshot' })).toBeDisabled();
+
+  const seeingInput = screen.getByRole('textbox', { name: 'FWHM Seeing (arcsecond)' });
+  fireEvent.change(seeingInput, { target: { value: '2.00' } });
+  fireEvent.blur(seeingInput);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  expect(computeConvolvedImage).toHaveBeenLastCalledWith(
+    expect.objectContaining({ fwhmSeeingArcsec: 2, seeingExposure: 'short', seeingSeed: 0 })
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'New snapshot' }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  expect(computeConvolvedImage).toHaveBeenLastCalledWith(
+    expect.objectContaining({ fwhmSeeingArcsec: 2, seeingExposure: 'short', seeingSeed: 1 })
+  );
 });
 
 it('does not show wavelength tabs in Basic Mode or Advanced Monochromatic mode', async () => {
@@ -3386,7 +3425,9 @@ it('shows the legend unit selector at the bottom of the wavefront map card in ad
   );
   const wavefrontCard = within(screen.getByRole('group', { name: 'Wavefront Map description' }));
   expect(
-    wavefrontCard.getByText('The rendered wavefront map for the current Zernike aberration values.')
+    wavefrontCard.getByText(
+      'The rendered wavefront map for the current Zernike aberration values, plus the atmosphere when short-exposure seeing is used.'
+    )
   ).toBeInTheDocument();
   expect(wavefrontCard.getByText('Legend Unit')).toBeInTheDocument();
   expect(wavefrontCard.getByRole('button', { name: 'Wave' })).toHaveClass('MuiButton-contained');

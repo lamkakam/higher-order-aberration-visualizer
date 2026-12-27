@@ -1,5 +1,6 @@
 import type {
   ApertureSettings,
+  SeeingExposure,
   SpectralMode,
   SupportedTargetId,
   WavefrontLegendUnit,
@@ -36,6 +37,8 @@ export interface ConvolvedImageInput {
   wavelengthWeights: readonly (readonly [number, number])[];
   wavefrontLegendUnit: WavefrontLegendUnit;
   fwhmSeeingArcsec?: number;
+  seeingExposure?: SeeingExposure;
+  seeingSeed?: number;
   zernikeCoefficientsByWavelength: readonly (readonly [
     number,
     Record<ZernikeCoefficientKey, number>

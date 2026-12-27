@@ -178,6 +178,8 @@ async function computeConvolvedImage(
     spectral_mode: input.spectralMode,
     wavelength_weights: input.wavelengthWeights,
     fwhm_seeing_arcsec: input.fwhmSeeingArcsec ?? 0,
+    seeing_exposure: input.seeingExposure ?? 'long',
+    seeing_seed: input.seeingSeed ?? 0,
     zernike_coefficients_by_wavelength_input: input.zernikeCoefficientsByWavelength,
     wavefront_legend_unit: input.wavefrontLegendUnit,
   });
@@ -215,6 +217,8 @@ simulation = compute_simulation(
     aperture=aperture,
     diagnostic_wavelength_nm=float(diagnostic_wavelength_nm),
     fwhm_seeing_arcsec=float(fwhm_seeing_arcsec),
+    seeing_exposure=str(seeing_exposure),
+    seeing_seed=int(seeing_seed),
 )
 `;
 

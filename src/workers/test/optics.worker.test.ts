@@ -285,6 +285,8 @@ describe('optics worker', () => {
       wavefrontLegendUnit: 'micron',
       wavelengthWeights: [[550, 1]],
       fwhmSeeingArcsec: 1.5,
+      seeingExposure: 'short',
+      seeingSeed: 3,
       zernikeCoefficientsByWavelength: [[550, {
         '2,0': 0.25,
         '4,0': 0
@@ -301,6 +303,8 @@ describe('optics worker', () => {
       expect.objectContaining({
         globals: expect.objectContaining({
           fwhm_seeing_arcsec: 1.5,
+          seeing_exposure: 'short',
+          seeing_seed: 3,
           aperture_settings: {
             shape: 'circle',
             rotationDegrees: 0,
@@ -389,6 +393,8 @@ describe('optics worker', () => {
         globals: expect.objectContaining({
           wavelength_weights: [[550, 1]],
           fwhm_seeing_arcsec: 0,
+          seeing_exposure: 'long',
+          seeing_seed: 0,
           zernike_coefficients_by_wavelength_input: [[550, {}]]
         })
       })
@@ -407,6 +413,14 @@ describe('optics worker', () => {
       expect.stringContaining(
         'fwhm_seeing_arcsec=float(fwhm_seeing_arcsec)'
       ),
+      expect.any(Object)
+    );
+    expect(runPythonAsync).toHaveBeenCalledWith(
+      expect.stringContaining('seeing_exposure=str(seeing_exposure)'),
+      expect.any(Object)
+    );
+    expect(runPythonAsync).toHaveBeenCalledWith(
+      expect.stringContaining('seeing_seed=int(seeing_seed)'),
       expect.any(Object)
     );
   });

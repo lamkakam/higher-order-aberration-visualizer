@@ -17,6 +17,7 @@ export type ZernikeCoefficientKey = `${number},${number}`;
 export type WavefrontLegendUnit = 'wave' | 'micron';
 export type AdvancedDiagnosticImage = 'wavefront_map' | 'mtf';
 export type SpectralMode = 'monochromatic' | 'polychromatic';
+export type SeeingExposure = 'long' | 'short';
 export type ApertureShape = 'circle' | 'square' | 'regular_hexagon';
 
 export interface ApertureSettings {

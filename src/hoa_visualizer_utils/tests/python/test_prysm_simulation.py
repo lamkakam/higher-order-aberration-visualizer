@@ -300,6 +300,115 @@ def test_rgb_seeing_is_centered_and_scales_with_wavelength() -> None:
     assert fwhms[656] / fwhms[550] == pytest.approx((656 / 550) ** -0.2, rel=0.005)
 
 
+def _short_exposure(seed: int = 0, fwhm_seeing_arcsec: float = 3, **overrides: object):
+    kwargs = {
+        "pupil_samples": 128,
+        "image_samples": 256,
+        "seeing_exposure": "short",
+        "seeing_seed": seed,
+        **overrides,
+    }
+    return compute_simulation(
+        200, {}, "wide_point_source", fwhm_seeing_arcsec=fwhm_seeing_arcsec, **kwargs
+    )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [({"seeing_exposure": "medium"}, "seeing_exposure"), ({"seeing_seed": -1}, "seeing_seed")],
+)
+def test_compute_simulation_rejects_invalid_seeing_snapshot(
+    overrides: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        _short_exposure(**overrides)
+
+
+def test_short_exposure_without_seeing_matches_unblurred_result() -> None:
+    np.testing.assert_array_equal(
+        _short_exposure(fwhm_seeing_arcsec=0).psf,
+        _short_exposure(fwhm_seeing_arcsec=0, seeing_exposure="long").psf,
+    )
+
+
+def test_short_exposure_snapshot_depends_only_on_seed() -> None:
+    first = _short_exposure(seed=1)
+    other = _short_exposure(seed=2)
+    repeated = _short_exposure(seed=1)
+
+    np.testing.assert_array_equal(first.psf, repeated.psf)
+    assert not np.allclose(first.psf, other.psf)
+    assert np.isclose(first.psf.sum(), 1)
+
+
+def test_short_exposure_wavefront_matches_noll_tilt_removed_variance() -> None:
+    # Noll (1976): variance after piston and tilt removal is 0.134 (D/r0)^(5/3) rad^2.
+    d_over_r0 = 200 * 3 / (0.20214 * 550)
+    variances = []
+    for seed in range(60):
+        simulation = _short_exposure(seed=seed, pupil_samples=64, image_samples=32)
+        phase = simulation.wavefront_nm[simulation.pupil_mask] * 2 * np.pi / 550
+        variances.append(phase.var())
+
+    assert np.mean(variances) / d_over_r0 ** (5 / 3) == pytest.approx(0.134, rel=0.15)
+
+
+def test_short_exposure_wavefront_scales_with_seeing_strength() -> None:
+    weak = _short_exposure(fwhm_seeing_arcsec=1)
+    strong = _short_exposure(fwhm_seeing_arcsec=4)
+
+    np.testing.assert_allclose(strong.wavefront_nm, weak.wavefront_nm * 4 ** (5 / 6))
+
+
+def test_short_exposure_statistics_match_speckle_theory() -> None:
+    simulations = [_short_exposure(seed=seed) for seed in range(60)]
+    psfs = np.array([simulation.psf for simulation in simulations])
+    average = psfs.mean(axis=0)
+    # Image sampling in units of wavelength / D.
+    dx = math.radians(simulations[0].sampling.image_dx_arcmin / 60) * 200 / 550e-6
+
+    # Fully developed speckle has an intensity standard deviation equal to its mean.
+    y, x = np.indices(average.shape) - 128
+    radius = np.hypot(x, y) * dx
+    halo = (radius >= 2) & (radius < 5)
+    contrast = (psfs.std(axis=0)[halo] / average[halo]).mean()
+    assert contrast == pytest.approx(1, abs=0.1)
+
+    # The average snapshot follows Fried's tilt-removed OTF, not the long-exposure OTF.
+    frequency = np.fft.fftfreq(average.shape[0], dx)
+    radial_frequency = np.hypot(frequency[:, np.newaxis], frequency)
+    average_mtf = np.abs(np.fft.fft2(average))
+    d_over_r0 = 200 * 3 / (0.20214 * 550)
+    for v in (0.1, 0.2):
+        telescope = (2 / np.pi) * (np.arccos(v) - v * np.sqrt(1 - v**2))
+        tilt_removed = telescope * np.exp(
+            -3.44 * (v * d_over_r0) ** (5 / 3) * (1 - v ** (1 / 3))
+        )
+        measured = average_mtf[np.abs(radial_frequency - v) < 0.03].mean()
+        assert measured == pytest.approx(tilt_removed, abs=0.05)
+
+
+def test_short_exposure_rgb_channels_share_one_atmosphere() -> None:
+    wavefronts = [
+        _compute_simulation(
+            200,
+            [(550, 1), (656, 1), (486, 1)],
+            [{}, {}, {}],
+            "wide_point_source",
+            pupil_samples=64,
+            image_samples=64,
+            diagnostic_wavelength_nm=wavelength_nm,
+            fwhm_seeing_arcsec=2,
+            seeing_exposure="short",
+        ).wavefront_nm
+        for wavelength_nm in (656, 550, 486)
+    ]
+
+    assert np.ptp(wavefronts[0]) > 0
+    np.testing.assert_allclose(wavefronts[0], wavefronts[1])
+    np.testing.assert_allclose(wavefronts[2], wavefronts[1])
+
+
 def test_compute_simulation_monochrome_contract_stays_2d() -> None:
     simulation = compute_simulation(
         10,
