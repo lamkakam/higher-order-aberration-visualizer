@@ -3290,7 +3290,7 @@ it('shows the approximate Strehl ratio above the small-screen advanced simulated
   expect(simulatedImageCard).not.toBeNull();
 
   const strehl = within(simulatedImageCard as HTMLElement).getByText(
-    'Approx. Strehl Ratio: 100.0%'
+    'Approx. Strehl Ratio (excluding seeing): 100.0%'
   );
   const simulatedImageSummary = within(simulatedImageCard as HTMLElement).getByRole('button', {
     name: 'Simulated Image'
@@ -3321,7 +3321,7 @@ it('shows the approximate Strehl ratio once above the large-screen combined imag
   expect(advancedResultCard).not.toBeNull();
 
   const strehl = within(advancedResultCard as HTMLElement).getByText(
-    'Approx. Strehl Ratio: 100.0%'
+    'Approx. Strehl Ratio (excluding seeing): 100.0%'
   );
   const imageDescriptionsSummary = within(advancedResultCard as HTMLElement).getByRole('button', {
     name: 'Image Descriptions'
@@ -3391,11 +3391,11 @@ it('wraps small-screen polychromatic approximate Strehl ratios inside the simula
   expect(simulatedImageCard).not.toBeNull();
 
   const card = within(simulatedImageCard as HTMLElement);
-  const strehlLabel = card.getByText('Approx. Strehl Ratio:');
+  const strehlLabel = card.getByText('Approx. Strehl Ratio (excluding seeing):');
   const strehlBlock = strehlLabel.parentElement;
   expect(strehlBlock).not.toBeNull();
 
-  expect(card.getAllByText('Approx. Strehl Ratio:')).toHaveLength(1);
+  expect(card.getAllByText('Approx. Strehl Ratio (excluding seeing):')).toHaveLength(1);
   expect(card.getAllByText('550 nm: 100.0%')).toHaveLength(1);
   expect(card.getAllByText('656 nm: 100.0%')).toHaveLength(1);
   expect(card.getAllByText('486 nm: 100.0%')).toHaveLength(1);

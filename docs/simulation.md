@@ -47,6 +47,8 @@ By default, seeing is modeled as a long exposure through Kolmogorov turbulence w
 
 With `seeing_exposure="short"`, seeing is one frozen atmosphere instead of an average. Python filters seeded white noise with the Kolmogorov phase spectrum `0.0229 * f^(-11/3)` on an FFT grid spanning two apertures, crops it to the pupil, and removes piston and tilt so the image stays centered. The unit screen is cached per seed and pupil size and scaled by `(D/r0)^(5/6)`, so changing seeing or aperture evolves the same snapshot. Its optical path difference is added to the telescope wavefront and is shared by every wavelength channel and the MTF. The Wavefront Map therefore includes the atmosphere. The entered FWHM sets the turbulence strength; an individual snapshot does not have exactly that FWHM.
 
+The approximate Strehl ratio shown in Advanced Mode is labeled `excluding seeing`: it is computed in the browser from the Zernike coefficients alone and ignores seeing.
+
 For three-channel results, the simulated RGB image still uses all three wavelength channels, and each channel gets its own seeing PSF from that channel's telescope coefficients and wavelength-scaled seeing FWHM. The representative `simulation.psf`, `simulation.wavefront_nm`, `simulation.mtf`, `simulation.sampling.wavelength_nm`, and `simulation.inputs.zernike_coefficients` diagnostics come from `diagnostic_wavelength_nm` when it is provided, so PSF, Wavefront Map, and MTF render from the active wavelength tab. If no diagnostic wavelength is provided, these representative fields come from the middle/green channel.
 
 ## Supported Targets
