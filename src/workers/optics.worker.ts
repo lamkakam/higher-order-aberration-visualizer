@@ -24,6 +24,7 @@ import utilsInitSource from '../hoa_visualizer_utils/utils/__init__.py?raw';
 import figuresSource from '../hoa_visualizer_utils/utils/figures.py?raw';
 import type { ApertureSettings } from '../types/domain';
 import { resolvePublicAssetPath } from '../publicAssetUrls';
+import { loadPatchedPyodideModule } from './pyodideModule';
 import type {
   ApertureMaskResult,
   ConvolvedImageInput,
@@ -101,6 +102,8 @@ async function initializePyodide(): Promise<void> {
   try {
     setDiagnostics('initializing', 'Loading Pyodide', 'status.worker.loadingPyodide', 20);
     const { loadPyodide } = await import('pyodide');
+    // Not pyodideIndexUrl: the Vite dev server injects imports that fail from a blob URL.
+    await loadPatchedPyodideModule(pyodidePackageBaseUrl);
     const nextPyodide = await loadPyodide({
       indexURL: pyodideIndexUrl,
       packageBaseUrl: pyodidePackageBaseUrl

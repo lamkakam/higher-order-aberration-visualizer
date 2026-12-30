@@ -51,6 +51,8 @@ Shared serializable domain types, including `ApertureSettings` and supported tar
 
 [`src/workers/optics.worker.ts`](../src/workers/optics.worker.ts) exposes the `OpticsWorkerApi` implementation with Comlink. Initialization loads Pyodide, installs Pyodide packages, writes the embedded Python sources into Pyodide's in-memory filesystem, and installs the bundled `prysm` wheel. During startup the worker reports determinate stage-based diagnostics through `getStatus`: starting worker, loading Pyodide, loading Python packages, loading bundled Python sources and assets, installing `prysm`, and ready.
 
+Before calling `loadPyodide`, [`src/workers/pyodideModule.ts`](../src/workers/pyodideModule.ts) preloads `pyodide.asm.js` with its JavaScript-to-WebAssembly tail calls removed. This works around [WebKit bug 329421](https://bugs.webkit.org/show_bug.cgi?id=329421), which can corrupt floating-point arguments such as FFT scale factors in Safari. The patch throws if the Pyodide source no longer matches, so recheck it when upgrading Pyodide.
+
 The worker imports Python package files with Vite `?raw` imports and writes them under `/home/pyodide/hoa_visualizer_utils`. It imports binary assets with Vite `?url` imports and writes them into the same package tree. This keeps the Python source package in [`src/hoa_visualizer_utils`](../src/hoa_visualizer_utils) as the source of truth for both Python tests and browser execution.
 
 ## Result Data Flow

@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadPyodide } from 'pyodide';
 import { supportedTargetIds } from '../../types/domain';
+import { loadPatchedPyodideModule } from '../pyodideModule';
 
 vi.mock('comlink', () => ({
   expose: vi.fn()
+}));
+
+vi.mock('../pyodideModule', () => ({
+  loadPatchedPyodideModule: vi.fn()
 }));
 
 const arrayBuffer = vi.fn(async () => new Uint8Array([1, 2, 3]).buffer);
@@ -196,6 +201,12 @@ describe('optics worker', () => {
       indexURL: '/node_modules/pyodide/',
       packageBaseUrl: 'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/'
     });
+    expect(loadPatchedPyodideModule).toHaveBeenCalledWith(
+      'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/'
+    );
+    expect(vi.mocked(loadPatchedPyodideModule).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(loadPyodide).mock.invocationCallOrder[0]
+    );
     expect(loadPackage).toHaveBeenCalledWith([
       'micropip',
       'numpy',
