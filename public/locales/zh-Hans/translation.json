@@ -182,8 +182,8 @@
     "coefficientLabel": "{{label}} Z({{n}},{{m}}) 系数",
     "termLabel": "{{label}} Z({{n}},{{m}})",
     "rangeError": "值必须介于 {{min}} 和 {{max}} 之间。",
-    "approxStrehl": "近似斯特列尔比率（仅望远镜）：",
-    "approxStrehlValue": "近似斯特列尔比率（仅望远镜）：{{value}}%",
+    "approxStrehl": "近似斯特列尔比率（不包括视宁度影响）：",
+    "approxStrehlValue": "近似斯特列尔比率（不包括视宁度影响）：{{value}}%",
     "nameParts": {
       "orderSeparator": "",
       "orientationLabel": "{{label}} ({{orientation}})",
