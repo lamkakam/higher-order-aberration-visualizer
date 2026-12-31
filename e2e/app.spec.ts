@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
 const stickyTopTolerancePx = 2;
-const scrollMovementThresholdPx = 40;
 
 async function waitForWorkerInitialization(page: Page) {
   await expect(page.getByRole('status', { name: 'Worker initialization' })).toBeHidden({
@@ -22,22 +21,15 @@ async function openAppAndAcceptTerms(page: Page) {
   await expect(termsModal).toBeHidden();
 }
 
-async function getCardTopByHeading(page: Page, heading: string) {
-  const card = page
-    .getByRole('heading', { name: heading })
-    .locator('xpath=ancestor::*[contains(@class, "MuiCard-root")]');
+function getResultViewer(page: Page) {
+  return page.getByRole('region', { name: 'Simulation Results' });
+}
+
+async function getResultViewerTop(page: Page) {
+  const card = getResultViewer(page);
   await expect(card).toBeVisible();
 
   return card.evaluate((element) => element.getBoundingClientRect().top);
-}
-
-async function getCardHeightByHeading(page: Page, heading: string) {
-  const card = page
-    .getByRole('heading', { name: heading })
-    .locator('xpath=ancestor::*[contains(@class, "MuiCard-root")]');
-  await expect(card).toBeVisible();
-
-  return card.evaluate((element) => element.getBoundingClientRect().height);
 }
 
 async function waitForPrimaryImageReady(page: Page) {
@@ -47,11 +39,9 @@ async function waitForPrimaryImageReady(page: Page) {
   ).toBeVisible({ timeout: 60_000 });
 }
 
-async function expectCardIsTopmost(page: Page, heading: string) {
+async function expectResultViewerIsTopmost(page: Page) {
   await waitForWorkerInitialization(page);
-  const card = page
-    .getByRole('heading', { name: heading })
-    .locator('xpath=ancestor::*[contains(@class, "MuiCard-root")]');
+  const card = getResultViewer(page);
   await expect(card).toBeVisible();
 
   await expect(
@@ -75,9 +65,7 @@ async function expectCardIsTopmost(page: Page, heading: string) {
 async function expectPrimaryStickyGapIsMasked(page: Page) {
   await waitForPrimaryImageReady(page);
   await page.evaluate(() => window.scrollTo(0, 900));
-  const card = page
-    .getByRole('heading', { name: 'Simulated Image' })
-    .locator('xpath=ancestor::*[contains(@class, "MuiCard-root")]');
+  const card = getResultViewer(page);
   await expect(card).toBeVisible();
 
   await expect(
@@ -91,10 +79,8 @@ async function expectPrimaryStickyGapIsMasked(page: Page) {
   ).resolves.toBe(true);
 }
 
-async function expectAdvancedStickyGapsAreMasked(page: Page) {
-  const card = page
-    .getByRole('heading', { name: 'Simulated Image' })
-    .locator('xpath=ancestor::*[contains(@class, "MuiCard-root")]');
+async function expectAdvancedStickyGapIsMasked(page: Page) {
+  const card = getResultViewer(page);
   await expect(card).toBeVisible();
 
   await expect(
@@ -111,20 +97,14 @@ async function expectAdvancedStickyGapsAreMasked(page: Page) {
 async function expectPrimaryCardSticks(page: Page) {
   await waitForPrimaryImageReady(page);
   await page.evaluate(() => window.scrollTo(0, 620));
-  const stuckTop = await getCardTopByHeading(page, 'Simulated Image');
+  const stuckTop = await getResultViewerTop(page);
 
   await page.evaluate(() => window.scrollTo(0, 900));
-  await expect(page.getByRole('heading', { name: 'Simulated Image' })).toBeVisible();
-  const laterTop = await getCardTopByHeading(page, 'Simulated Image');
+  await expect(getResultViewer(page)).toBeVisible();
+  const laterTop = await getResultViewerTop(page);
 
   expect(Math.abs(laterTop - stuckTop)).toBeLessThanOrEqual(stickyTopTolerancePx);
-  await expectCardIsTopmost(page, 'Simulated Image');
-}
-
-async function expectCardSticks(page: Page, heading: string, initialTop: number) {
-  expect(Math.abs((await getCardTopByHeading(page, heading)) - initialTop)).toBeLessThanOrEqual(
-    stickyTopTolerancePx
-  );
+  await expectResultViewerIsTopmost(page);
 }
 
 async function enableAdvancedMode(page: Page) {
@@ -148,10 +128,8 @@ async function expectNoHorizontalOverflow(page: Page) {
   ).resolves.toBe(true);
 }
 
-async function expectVisibleCardGuttersMatch(page: Page, heading: string) {
-  const card = page
-    .getByRole('heading', { name: heading })
-    .locator('xpath=ancestor::*[contains(@class, "MuiCard-root")]');
+async function expectResultViewerGuttersMatch(page: Page) {
+  const card = getResultViewer(page);
   await expect(card).toBeVisible();
 
   const gutters = await card.evaluate((element) => {
@@ -186,9 +164,8 @@ test('app loads the simulator controls', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Optical System Config' })).toBeVisible();
   await expect(page.getByLabel('Aperture Diameter (mm)')).toHaveValue('6');
-  await expect(page.getByLabel('Target')).toContainText('Eye Chart (logMAR)');
+  await expect(getResultViewer(page).getByLabel('Target')).toContainText('Eye Chart (logMAR)');
   await expectOpticalConfigLabelIsLeftOfControl(page, 'Aperture Diameter (mm)');
-  await expectOpticalConfigLabelIsLeftOfControl(page, 'Target');
   await expect(page.getByText('D/r₀ = 0.00')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'FWHM Seeing (arcsecond)' })).toHaveValue('0.00');
   await expect(page.getByRole('heading', { name: 'Optical Aberrations (Zernike)' })).toBeVisible();
@@ -268,7 +245,7 @@ test('masks the gap above the sticky simulated image card on desktop', async ({ 
   await expectPrimaryStickyGapIsMasked(page);
 });
 
-test('keeps all advanced image cards sticky on desktop', async ({ page }) => {
+test('keeps all advanced images sticky on desktop', async ({ page }) => {
   await openAppAndAcceptTerms(page);
   await enableAdvancedMode(page);
   await expectAdvancedConfigTextIsLeftOfControl(
@@ -288,41 +265,18 @@ test('keeps all advanced image cards sticky on desktop', async ({ page }) => {
   );
   await expectTextIsBelowText(page, 'Circle, 0% obstruction', 'Aperture Mask');
 
-  await page.evaluate(() => window.scrollTo(0, 260));
-  const primaryTop = await getCardTopByHeading(page, 'Simulated Image');
-  const psfTop = await getCardTopByHeading(page, 'PSF');
-  const wavefrontTop = await getCardTopByHeading(page, 'Wavefront Map');
-
-  await page.evaluate(() => window.scrollTo(0, 620));
-  await expect(page.getByRole('heading', { name: 'Simulated Image' })).toBeVisible();
-
-  await expectCardSticks(page, 'Simulated Image', primaryTop);
-  await expectCardSticks(page, 'PSF', psfTop);
-  await expectCardSticks(page, 'Wavefront Map', wavefrontTop);
-  await expectCardIsTopmost(page, 'Simulated Image');
+  for (const heading of ['Simulated Image', 'PSF', 'Wavefront Map']) {
+    await expect(getResultViewer(page).getByRole('heading', { name: heading })).toBeVisible();
+  }
+  await expectPrimaryCardSticks(page);
 });
 
-test('keeps advanced image cards equal height on desktop', async ({ page }) => {
-  await openAppAndAcceptTerms(page);
-  await enableAdvancedMode(page);
-
-  const heights = await Promise.all(
-    ['Simulated Image', 'PSF', 'Wavefront Map'].map((heading) =>
-      getCardHeightByHeading(page, heading)
-    )
-  );
-  const tallestHeight = Math.max(...heights);
-  const shortestHeight = Math.min(...heights);
-
-  expect(tallestHeight - shortestHeight).toBeLessThanOrEqual(1);
-});
-
-test('masks the advanced sticky card gutters and top gaps on desktop', async ({ page }) => {
+test('masks the advanced sticky card top gap on desktop', async ({ page }) => {
   await openAppAndAcceptTerms(page);
   await enableAdvancedMode(page);
 
   await page.evaluate(() => window.scrollTo(0, 620));
-  await expectAdvancedStickyGapsAreMasked(page);
+  await expectAdvancedStickyGapIsMasked(page);
 });
 
 test('keeps the simulated image card sticky in basic mode on small screens', async ({ page }) => {
@@ -339,10 +293,10 @@ test('preserves card gutters without horizontal overflow on small dark screens',
   await waitForPrimaryImageReady(page);
 
   await page.evaluate(() => window.scrollTo(0, 620));
-  await expect(page.getByRole('heading', { name: 'Simulated Image' })).toBeVisible();
+  await expect(getResultViewer(page)).toBeVisible();
 
   await expectNoHorizontalOverflow(page);
-  await expectVisibleCardGuttersMatch(page, 'Simulated Image');
+  await expectResultViewerGuttersMatch(page);
 });
 
 test('keeps 6th-order zernike slider labels and textboxes inside mobile cards', async ({
@@ -395,23 +349,25 @@ test('keeps 6th-order zernike slider labels and textboxes inside mobile cards', 
   expect(Math.abs(bounds.inputGroupTop - bounds.labelChipTop)).toBeLessThanOrEqual(2);
 });
 
-test('keeps the simulated image card sticky in advanced mode on small screens', async ({ page }) => {
+test('keeps the result viewer compact and sticky in advanced mode on small screens', async ({
+  page
+}) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await openAppAndAcceptTerms(page);
   await enableAdvancedMode(page);
 
-  await page.evaluate(() => window.scrollTo(0, 260));
-  const primaryTop = await getCardTopByHeading(page, 'Simulated Image');
-  const psfTop = await getCardTopByHeading(page, 'PSF');
-  const wavefrontTop = await getCardTopByHeading(page, 'Wavefront Map');
+  await expectPrimaryCardSticks(page);
+  await expectNoHorizontalOverflow(page);
 
-  await page.evaluate(() => window.scrollTo(0, 620));
-  await expect(page.getByRole('heading', { name: 'Simulated Image' })).toBeVisible();
-
-  await expectCardSticks(page, 'Simulated Image', primaryTop);
-  await expectCardIsTopmost(page, 'Simulated Image');
-  expect((await getCardTopByHeading(page, 'PSF')) - psfTop).toBeLessThan(-scrollMovementThresholdPx);
-  expect((await getCardTopByHeading(page, 'Wavefront Map')) - wavefrontTop).toBeLessThan(
-    -scrollMovementThresholdPx
-  );
+  for (const [tab, image] of [
+    ['PSF', 'Rendered point spread function'],
+    ['Wavefront Map', 'Rendered wavefront map']
+  ]) {
+    await getResultViewer(page).getByRole('tab', { name: tab }).click();
+    await expect(page.getByRole('img', { name: image })).toBeVisible();
+    const height = await getResultViewer(page).evaluate(
+      (element) => element.getBoundingClientRect().height
+    );
+    expect(height).toBeLessThanOrEqual(385);
+  }
 });

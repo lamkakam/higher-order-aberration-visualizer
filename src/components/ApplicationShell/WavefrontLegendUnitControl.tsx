@@ -22,15 +22,20 @@ export function WavefrontLegendUnitControl({
   const { t } = useTranslation();
 
   return (
-    <Box>
-      <Typography
-        id="wavefront-legend-unit-button-group-label"
-        variant="subtitle1"
-        sx={{ mb: 1 }}
-      >
+    <Box
+      sx={{
+        alignItems: 'center',
+        columnGap: 1.5,
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        rowGap: 0.5
+      }}
+    >
+      <Typography id="wavefront-legend-unit-button-group-label" variant="body2">
         {t('opticalSystem.legendUnit')}
       </Typography>
-      <ButtonGroup aria-labelledby="wavefront-legend-unit-button-group-label" fullWidth>
+      <ButtonGroup aria-labelledby="wavefront-legend-unit-button-group-label" size="small">
         {wavefrontLegendUnitOptions.map((option) => (
           <Button
             key={option.value}

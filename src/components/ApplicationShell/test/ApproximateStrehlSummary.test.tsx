@@ -13,7 +13,7 @@ it('renders the monochromatic Strehl summary', () => {
     />
   );
 
-  expect(screen.getByText('Approx. Strehl Ratio (excluding seeing): 100.0%')).toBeInTheDocument();
+  expect(screen.getByText('Approx. Strehl: 100.0%')).toBeInTheDocument();
 });
 
 it('renders a Strehl value for each polychromatic wavelength', () => {
@@ -26,7 +26,7 @@ it('renders a Strehl value for each polychromatic wavelength', () => {
     />
   );
 
-  expect(screen.getByText('Approx. Strehl Ratio (excluding seeing):')).toBeInTheDocument();
+  expect(screen.getByText('Approx. Strehl:')).toBeInTheDocument();
   expect(screen.getByText(/550\s+nm:\s+100\.0%/)).toBeInTheDocument();
   expect(screen.getByText(/656\s+nm:\s+100\.0%/)).toBeInTheDocument();
   expect(screen.getByText(/486\s+nm:\s+100\.0%/)).toBeInTheDocument();

@@ -1,8 +1,9 @@
 export { AberrationControlsPanel } from './AberrationControlsPanel';
-export { AdvancedResultCard, type AdvancedResultPanel } from './AdvancedResultCard';
 export { ApplicationShell } from './ApplicationShell';
 export { ApproximateStrehlSummary } from './ApproximateStrehlSummary';
+export { ResultViewerCard, type ResultPanel } from './ResultViewerCard';
 export { SimulatorResults } from './SimulatorResults';
+export { TargetSelect } from './TargetSelect';
 export { WavefrontLegendUnitControl } from './WavefrontLegendUnitControl';
 export { WorkerInitializationMask } from './WorkerInitializationMask';
 export {

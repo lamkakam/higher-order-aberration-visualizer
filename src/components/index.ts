@@ -12,13 +12,7 @@ export {
   TermsOfUseModal,
   termsOfUseAcceptedStorageKey
 } from './TermsOfUseModal';
-export {
-  ImageResultDetailsAccordion,
-  ImageResultDetailsContent,
-  ImageResultPreview,
-  SimulatedImageCard,
-  type ImageResultPanelProps
-} from './SimulatedImageCard';
+export { ImageResultPreview, type ImageResultPreviewProps } from './ImageResultPreview';
 export {
   approximateStrehlRatio,
   createDefaultZernikeCoefficients,

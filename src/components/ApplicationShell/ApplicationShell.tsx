@@ -149,6 +149,7 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
               targetId={simulation.targetId}
               advancedDiagnosticImage={simulation.advancedDiagnosticImage}
               wavefrontLegendUnit={simulation.wavefrontLegendUnit}
+              onTargetChange={simulation.setTargetId}
               onWavefrontLegendUnitChange={simulation.setWavefrontLegendUnit}
             />
             <Stack spacing={3} sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
@@ -170,12 +171,10 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
                   />
                 }
                 spectralMode={simulation.spectralMode}
-                targetId={simulation.targetId}
                 onApertureChange={simulation.setApertureDiameterMm}
                 onApertureSettingsChange={simulation.setApertureSettings}
                 onRenderApertureMask={simulation.renderApertureMask}
                 onSpectralModeChange={simulation.updateSpectralMode}
-                onTargetChange={simulation.setTargetId}
               />
               <AberrationControlsPanel
                 isPolychromatic={simulation.isPolychromatic}

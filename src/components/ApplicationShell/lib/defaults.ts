@@ -21,9 +21,8 @@ export const defaultApertureSettings: ApertureSettings = {
 };
 export const debounceMs = 300;
 export const computeTimeoutMs = 60_000;
-export const mobileStickyTopPx = 16;
+export const mobileStickyTopPx = 8;
 export const desktopStickyTopPx = 24;
-export const advancedGridHalfGapPx = 12;
 export const spectralWavelengths = [550, 656, 486] as const;
 
 export type SpectralWavelength = (typeof spectralWavelengths)[number];
