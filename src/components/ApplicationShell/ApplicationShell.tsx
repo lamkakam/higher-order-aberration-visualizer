@@ -23,6 +23,7 @@ import {
 } from '../TermsOfUseModal';
 import { AberrationControlsPanel } from './AberrationControlsPanel';
 import { ApproximateStrehlSummary } from './ApproximateStrehlSummary';
+import type { ResultLayout } from './ResultViewerCard';
 import { SimulatorResults } from './SimulatorResults';
 import { WorkerInitializationMask } from './WorkerInitializationMask';
 import { createAppPath, isDisplayMode, isSupportedLanguageCode } from '../../routing';
@@ -49,7 +50,9 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
   );
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const theme = useAppTheme(themeMode);
-  const isSmUp = useMediaQuery(theme.breakpoints.up('sm'));
+  const resultLayout: ResultLayout = useMediaQuery(theme.breakpoints.up('sm'))
+    ? 'wide'
+    : 'compact';
   const simulation = useSimulationState({ displayMode, workerClient });
   useZernikeWebMcpTools({
     applyZernikeWebMcpUpdate: simulation.applyZernikeWebMcpUpdate,
@@ -59,7 +62,7 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
     simulation.diagnostics.messageKey !== undefined
       ? t(simulation.diagnostics.messageKey, { defaultValue: simulation.diagnostics.message })
       : simulation.diagnostics.message;
-  const shouldWrapPolychromaticStrehl = simulation.isPolychromatic && !isSmUp;
+  const shouldWrapPolychromaticStrehl = simulation.isPolychromatic && resultLayout === 'compact';
   const approximateStrehlContent =
     displayMode === 'advanced' ? (
       <ApproximateStrehlSummary
@@ -144,7 +147,7 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
               displayMode={displayMode}
               error={simulation.error}
               isImageLoading={simulation.isImageLoading}
-              layout={isSmUp ? 'wide' : 'compact'}
+              layout={resultLayout}
               result={simulation.result}
               targetId={simulation.targetId}
               advancedDiagnosticImage={simulation.advancedDiagnosticImage}
