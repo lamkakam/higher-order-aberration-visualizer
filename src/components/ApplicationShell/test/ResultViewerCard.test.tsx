@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import { ResultViewerCard, type ResultPanel } from '../ResultViewerCard';
+import { ResultViewerCard, type ResultLayout, type ResultPanel } from '../ResultViewerCard';
 
 const imageUrl = 'data:image/png;base64,preview';
 const commonPanelProps = { imageUrl, statusText: 'Ready', isLoading: false, error: undefined };
@@ -30,11 +30,11 @@ const diagnosticPanel: ResultPanel = {
 };
 const allPanels = [simulatedImagePanel, psfPanel, diagnosticPanel];
 
-function createCard(panels: readonly ResultPanel[], isSmUp: boolean) {
+function createCard(panels: readonly ResultPanel[], layout: ResultLayout) {
   return (
     <ResultViewerCard
       panels={panels}
-      isSmUp={isSmUp}
+      layout={layout}
       strehlContent={panels.length > 1 ? <div>Strehl summary</div> : undefined}
       targetId="logmar_chart"
       onTargetChange={vi.fn()}
@@ -43,7 +43,7 @@ function createCard(panels: readonly ResultPanel[], isSmUp: boolean) {
 }
 
 it('shows a single image without tabs', () => {
-  render(createCard([simulatedImagePanel], false));
+  render(createCard([simulatedImagePanel], 'compact'));
 
   expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   expect(screen.getByAltText('Simulated alt')).toBeInTheDocument();
@@ -51,7 +51,7 @@ it('shows a single image without tabs', () => {
 
 it('shows one selected image at a time on small screens', async () => {
   const user = userEvent.setup();
-  render(createCard(allPanels, false));
+  render(createCard(allPanels, 'compact'));
 
   expect(screen.getByRole('tab', { name: 'Simulated Image' })).toHaveAttribute(
     'aria-selected',
@@ -72,10 +72,10 @@ it('shows one selected image at a time on small screens', async () => {
 
 it('falls back to the simulated image when the selected tab is removed', async () => {
   const user = userEvent.setup();
-  const { rerender } = render(createCard(allPanels, false));
+  const { rerender } = render(createCard(allPanels, 'compact'));
 
   await user.click(screen.getByRole('tab', { name: 'PSF' }));
-  rerender(createCard([simulatedImagePanel, diagnosticPanel], false));
+  rerender(createCard([simulatedImagePanel, diagnosticPanel], 'compact'));
 
   expect(screen.queryByRole('tab', { name: 'PSF' })).not.toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Simulated Image' })).toHaveAttribute(
@@ -86,7 +86,7 @@ it('falls back to the simulated image when the selected tab is removed', async (
 });
 
 it('shows every image side by side with captions on large screens', () => {
-  render(createCard(allPanels, true));
+  render(createCard(allPanels, 'wide'));
 
   expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   for (const { title, altText } of allPanels) {
@@ -97,7 +97,7 @@ it('shows every image side by side with captions on large screens', () => {
 
 it('keeps descriptions in a dialog opened by the info button', async () => {
   const user = userEvent.setup();
-  render(createCard(allPanels, false));
+  render(createCard(allPanels, 'compact'));
 
   expect(screen.queryByText('PSF text')).not.toBeInTheDocument();
 
@@ -120,7 +120,7 @@ it('keeps descriptions in a dialog opened by the info button', async () => {
 
 it('omits the Strehl explanation when no Strehl ratio is shown', async () => {
   const user = userEvent.setup();
-  render(createCard([simulatedImagePanel], false));
+  render(createCard([simulatedImagePanel], 'compact'));
 
   await user.click(screen.getByRole('button', { name: 'Image Descriptions' }));
 

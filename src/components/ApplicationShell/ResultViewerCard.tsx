@@ -21,9 +21,11 @@ export interface ResultPanel extends ImageResultPreviewProps {
   readonly bottomContent?: ReactNode;
 }
 
+export type ResultLayout = 'wide' | 'compact';
+
 interface ResultViewerCardProps {
   readonly panels: readonly ResultPanel[];
-  readonly isSmUp: boolean;
+  readonly layout: ResultLayout;
   readonly strehlContent: ReactNode;
   readonly targetId: SupportedTargetId;
   readonly onTargetChange: (targetId: SupportedTargetId) => void;
@@ -31,7 +33,7 @@ interface ResultViewerCardProps {
 
 export function ResultViewerCard({
   panels,
-  isSmUp,
+  layout,
   strehlContent,
   targetId,
   onTargetChange
@@ -40,7 +42,7 @@ export function ResultViewerCard({
   const [descriptionsOpen, setDescriptionsOpen] = useState(false);
   const [selectedPanelId, setSelectedPanelId] = useState(panels[0].id);
   const id = useId();
-  const showTabs = !isSmUp && panels.length > 1;
+  const showTabs = layout === 'compact' && panels.length > 1;
   const selectedPanel = panels.find((panel) => panel.id === selectedPanelId) ?? panels[0];
 
   return (
@@ -73,7 +75,7 @@ export function ResultViewerCard({
             }}
           >
             <TargetSelect targetId={targetId} onTargetChange={onTargetChange} />
-            {isSmUp ? strehlContent : undefined}
+            {layout === 'wide' ? strehlContent : undefined}
           </Box>
           <IconButton
             aria-label={t('results.imageDescriptions')}
@@ -107,7 +109,7 @@ export function ResultViewerCard({
             ))}
           </Tabs>
         ) : undefined}
-        {isSmUp && panels.length > 1 ? (
+        {layout === 'wide' && panels.length > 1 ? (
           <Box
             sx={{
               display: 'grid',
@@ -141,7 +143,7 @@ export function ResultViewerCard({
             {selectedPanel.bottomContent}
           </Stack>
         )}
-        {isSmUp ? undefined : strehlContent}
+        {layout === 'compact' ? strehlContent : undefined}
       </CardContent>
       <ImageDescriptionsDialog
         open={descriptionsOpen}

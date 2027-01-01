@@ -144,7 +144,7 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
               displayMode={displayMode}
               error={simulation.error}
               isImageLoading={simulation.isImageLoading}
-              isSmUp={isSmUp}
+              layout={isSmUp ? 'wide' : 'compact'}
               result={simulation.result}
               targetId={simulation.targetId}
               advancedDiagnosticImage={simulation.advancedDiagnosticImage}

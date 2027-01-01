@@ -10,7 +10,7 @@ import type { ConvolvedImageResult } from '../../workers/types';
 import type { DisplayMode } from '../SettingsDrawer';
 import { supplementalDescriptions, targetOptions } from '../lib/simulationConfig';
 import { desktopStickyTopPx, mobileStickyTopPx } from './lib/defaults';
-import { ResultViewerCard, type ResultPanel } from './ResultViewerCard';
+import { ResultViewerCard, type ResultLayout, type ResultPanel } from './ResultViewerCard';
 import { WavefrontLegendUnitControl } from './WavefrontLegendUnitControl';
 
 interface SimulatorResultsProps {
@@ -19,7 +19,7 @@ interface SimulatorResultsProps {
   readonly displayMode: DisplayMode;
   readonly error?: string;
   readonly isImageLoading: boolean;
-  readonly isSmUp: boolean;
+  readonly layout: ResultLayout;
   readonly result?: ConvolvedImageResult;
   readonly targetId: SupportedTargetId;
   readonly advancedDiagnosticImage: AdvancedDiagnosticImage;
@@ -34,7 +34,7 @@ export function SimulatorResults({
   displayMode,
   error,
   isImageLoading,
-  isSmUp,
+  layout,
   result,
   targetId,
   advancedDiagnosticImage,
@@ -130,7 +130,7 @@ export function SimulatorResults({
     >
       <ResultViewerCard
         panels={panels}
-        isSmUp={isSmUp}
+        layout={layout}
         strehlContent={approximateStrehlContent}
         targetId={targetId}
         onTargetChange={onTargetChange}
