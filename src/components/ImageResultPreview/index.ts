@@ -1,1 +1,5 @@
-export { ImageResultPreview, type ImageResultPreviewProps } from './ImageResultPreview';
+export {
+  getPreviewImageUrl,
+  ImageResultPreview,
+  type ImageResultPreviewProps
+} from './ImageResultPreview';

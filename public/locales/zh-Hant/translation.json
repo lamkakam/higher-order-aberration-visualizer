@@ -73,6 +73,17 @@
     "mtfDescription": "目前光學系統的調制傳遞函數。x 軸表示相對於道威斯極限(Dawes' Limit)的空間頻率。虛線表示具有相同口徑、無中央遮蔽之理想光學系統的 MTF 曲線。",
     "mtfAlt": "調制傳遞函數算繪圖"
   },
+  "comparison": {
+    "toggle": "比較兩個系統",
+    "copy": "將 A 複製到 B",
+    "sharedSettings": "共用設定",
+    "systems": "光學系統",
+    "system": "系統 {{system}}",
+    "label": "系統 {{system}}：{{label}}",
+    "wavefrontNote": "兩個系統使用相同的色階。",
+    "mtfNote": "為方便比較，兩個系統使用相同的 x 軸，並以較大口徑的道威斯極限作標準化。",
+    "pointSourceNote": "為方便比較，兩個系統使用相同的視場，並由較小的口徑決定。"
+  },
   "opticalSystem": {
     "title": "光學系統設定",
     "apertureDiameter": "口徑 (mm)",

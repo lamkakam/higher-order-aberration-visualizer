@@ -39,3 +39,7 @@ export function createDefaultZernikeCoefficientsByWavelength(): ZernikeCoefficie
     486: createDefaultZernikeCoefficients()
   };
 }
+
+export function isPointSourceTarget(targetId: SupportedTargetId) {
+  return targetId === 'point_source' || targetId === 'wide_point_source';
+}

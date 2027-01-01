@@ -3,6 +3,7 @@ import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SeeingExposure } from '../../types/domain';
 import { CommitSlider } from '../CommitSlider';
@@ -29,6 +30,7 @@ export function SeeingControls({
   onSeeingExposureChange
 }: SeeingControlsProps) {
   const { t } = useTranslation();
+  const exposureLabelId = useId();
   const dOverR0 = calculateDOverR0FromFwhmSeeing({
     apertureDiameterMm,
     fwhmSeeingArcsec,
@@ -40,7 +42,7 @@ export function SeeingControls({
       <ControlRow
         labelContent={
           <Stack spacing={0.5}>
-            <Typography id="fwhm-seeing-label" variant="subtitle2" component="p">
+            <Typography variant="subtitle2" component="p">
               {t('opticalSystem.fwhmSeeingArcsec')}
             </Typography>
             <Typography variant="body2" color="text.secondary">
@@ -73,14 +75,14 @@ export function SeeingControls({
       </ControlRow>
       <ControlRow
         labelContent={
-          <Typography id="seeing-exposure-toggle-label" variant="subtitle2" component="p">
+          <Typography id={exposureLabelId} variant="subtitle2" component="p">
             {t('opticalSystem.seeingExposure')}
           </Typography>
         }
       >
         <Stack spacing={1}>
           <ToggleButtonGroup
-            aria-labelledby="seeing-exposure-toggle-label"
+            aria-labelledby={exposureLabelId}
             color="primary"
             exclusive
             fullWidth

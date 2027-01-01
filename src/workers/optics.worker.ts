@@ -22,11 +22,12 @@ import modelsSource from '../hoa_visualizer_utils/simulation/models.py?raw';
 import targetsSource from '../hoa_visualizer_utils/simulation/targets.py?raw';
 import utilsInitSource from '../hoa_visualizer_utils/utils/__init__.py?raw';
 import figuresSource from '../hoa_visualizer_utils/utils/figures.py?raw';
-import type { ApertureSettings } from '../types/domain';
+import type { ApertureSettings, SystemId } from '../types/domain';
 import { resolvePublicAssetPath } from '../publicAssetUrls';
 import { loadPatchedPyodideModule } from './pyodideModule';
 import type {
   ApertureMaskResult,
+  ComparisonDiagnosticsResult,
   ConvolvedImageInput,
   ConvolvedImageResult,
   OpticsWorkerApi,
@@ -80,6 +81,7 @@ let diagnostics: WorkerDiagnostics = {
   messageKey: 'status.worker.idle'
 };
 let initializationPromise: Promise<void> | undefined;
+const comparedSystemGlobals: Partial<Record<SystemId, PyProxy>> = {};
 
 function initialize(): Promise<WorkerDiagnostics> {
   if (diagnostics.status === 'ready' || diagnostics.status === 'initializing') {
@@ -175,6 +177,7 @@ async function computeConvolvedImage(
   const globals = pyodide.toPy({
     aperture_settings: input.apertureSettings,
     aperture_diameter_mm: input.apertureDiameterMm,
+    sampling_aperture_diameter_mm: input.samplingApertureDiameterMm ?? input.apertureDiameterMm,
     diagnostic_wavelength_nm: input.diagnosticWavelengthNm,
     show_scale_bar: input.showScaleBar,
     target_id: input.targetId,
@@ -222,10 +225,12 @@ simulation = compute_simulation(
     fwhm_seeing_arcsec=float(fwhm_seeing_arcsec),
     seeing_exposure=str(seeing_exposure),
     seeing_seed=int(seeing_seed),
+    sampling_aperture_diameter_mm=float(sampling_aperture_diameter_mm),
 )
 `;
 
   await pyodide.runPythonAsync(simulationSource, { globals });
+  comparedSystemGlobals[input.systemId ?? 'A'] = globals;
 
   const imageBytes = await renderSimulationImage(
     globals,
@@ -245,12 +250,55 @@ simulation = compute_simulation(
   );
 
   return {
-    imageUrl: `data:image/png;base64,${bytesToBase64(imageBytes)}`,
-    psfImageUrl: `data:image/png;base64,${bytesToBase64(psfImageBytes)}`,
-    wavefrontImageUrl: `data:image/png;base64,${bytesToBase64(wavefrontImageBytes)}`,
-    mtfImageUrl: `data:image/png;base64,${bytesToBase64(mtfImageBytes)}`,
+    imageUrl: toPngDataUrl(imageBytes),
+    psfImageUrl: toPngDataUrl(psfImageBytes),
+    wavefrontImageUrl: toPngDataUrl(wavefrontImageBytes),
+    mtfImageUrl: toPngDataUrl(mtfImageBytes),
     diagnostics
   };
+}
+
+async function renderComparisonDiagnostics(): Promise<ComparisonDiagnosticsResult> {
+  const { A, B } = comparedSystemGlobals;
+  if (!pyodide || !A || !B) {
+    throw new Error('Both systems must be simulated before rendering their diagnostics');
+  }
+
+  const globals = pyodide.toPy({
+    system_globals: { A, B }
+  });
+  await pyodide.runPythonAsync(
+    `
+from hoa_visualizer_utils.rendering.mtf import render_mtf
+from hoa_visualizer_utils.rendering.wavefront import render_wavefront, shared_wavefront_range_nm
+
+simulations = {
+    system_id: scoped_globals["simulation"]
+    for system_id, scoped_globals in system_globals.items()
+}
+range_nm = shared_wavefront_range_nm(simulations.values())
+reference_aperture_diameter_mm = max(
+    simulation.inputs.entrance_pupil_diameter_mm for simulation in simulations.values()
+)
+`,
+    { globals }
+  );
+  const renderSystem = async (systemId: SystemId) => ({
+    wavefrontImageUrl: toPngDataUrl(
+      await renderSimulationImage(
+        globals,
+        `render_wavefront(simulations["${systemId}"], unit=str(system_globals["${systemId}"]["wavefront_legend_unit"]), range_nm=range_nm)`
+      )
+    ),
+    mtfImageUrl: toPngDataUrl(
+      await renderSimulationImage(
+        globals,
+        `render_mtf(simulations["${systemId}"], reference_aperture_diameter_mm=reference_aperture_diameter_mm)`
+      )
+    )
+  });
+
+  return { A: await renderSystem('A'), B: await renderSystem('B') };
 }
 
 async function renderApertureMask(input: ApertureSettings): Promise<ApertureMaskResult> {
@@ -285,7 +333,7 @@ render_aperture_mask(aperture)
   );
 
   return {
-    imageUrl: `data:image/png;base64,${bytesToBase64(imageBytes)}`,
+    imageUrl: toPngDataUrl(imageBytes),
     diagnostics
   };
 }
@@ -294,6 +342,7 @@ const api: OpticsWorkerApi = {
   initialize,
   getStatus,
   computeConvolvedImage,
+  renderComparisonDiagnostics,
   renderApertureMask
 };
 
@@ -324,6 +373,10 @@ async function ensureInitialized(): Promise<void> {
     initializationPromise = Promise.resolve().then(initializePyodide);
   }
   await initializationPromise;
+}
+
+function toPngDataUrl(bytes: Uint8Array): string {
+  return `data:image/png;base64,${bytesToBase64(bytes)}`;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {

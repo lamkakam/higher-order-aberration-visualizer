@@ -28,6 +28,7 @@ interface CommitSliderInputConfig {
 
 interface CommitSliderProps {
   readonly ariaLabel: string;
+  readonly color?: 'primary' | 'secondary';
   readonly label?: ReactNode;
   readonly min: number;
   readonly max: number;
@@ -44,6 +45,7 @@ interface CommitSliderProps {
 
 export function CommitSlider({
   ariaLabel,
+  color = 'primary',
   label,
   min,
   max,
@@ -311,6 +313,7 @@ export function CommitSlider({
       ) : undefined}
       <TouchSafeSlider
         aria-label={ariaLabel}
+        color={color}
         min={min}
         max={max}
         step={step}

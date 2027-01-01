@@ -6,19 +6,18 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   ApertureSettings,
-  SpectralMode
+  SystemId
 } from '../../types/domain';
 import type { ApertureMaskResult } from '../../workers/types';
 import type { DisplayMode } from '../SettingsDrawer';
 import { NumberField } from '../NumberField';
+import { SystemBadge } from '../SystemBadge';
 import { ApertureMaskModal } from './ApertureMaskModal';
 import { formatApertureSummary } from './apertureMaskRules';
 import { ControlRow } from './ControlRow';
@@ -28,11 +27,13 @@ interface OpticalSystemConfigCardProps {
   readonly apertureSettings: ApertureSettings;
   readonly displayMode: DisplayMode;
   readonly seeingControls: ReactNode;
-  readonly spectralMode: SpectralMode;
+  /** Names the card after a system when both compared systems are visible. */
+  readonly systemId?: SystemId;
+  /** Switches between the compared systems when only one of them is visible. */
+  readonly systemTabs?: ReactNode;
   readonly onApertureChange: (value: number) => void;
   readonly onApertureSettingsChange: (value: ApertureSettings) => void;
   readonly onRenderApertureMask: (value: ApertureSettings) => Promise<ApertureMaskResult>;
-  readonly onSpectralModeChange: (value: SpectralMode) => void;
 }
 
 export function OpticalSystemConfigCard({
@@ -40,11 +41,11 @@ export function OpticalSystemConfigCard({
   apertureSettings,
   displayMode,
   seeingControls,
-  spectralMode,
+  systemId,
+  systemTabs,
   onApertureChange,
   onApertureSettingsChange,
-  onRenderApertureMask,
-  onSpectralModeChange
+  onRenderApertureMask
 }: OpticalSystemConfigCardProps) {
   const { t } = useTranslation();
   const apertureHasError = !Number.isFinite(apertureDiameterMm) || apertureDiameterMm < 0.5;
@@ -71,7 +72,20 @@ export function OpticalSystemConfigCard({
   if (displayMode === 'basic') {
     return (
       <Card variant="outlined">
-        <CardContent sx={{ '&:last-child': { pb: 2 } }}>{apertureDiameterControl}</CardContent>
+        <CardContent sx={{ '&:last-child': { pb: 2 } }}>
+          <Stack spacing={2}>
+            {systemId ? (
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <SystemBadge systemId={systemId} />
+                <Typography variant="h6" component="h2">
+                  {t('comparison.system', { system: systemId })}
+                </Typography>
+              </Stack>
+            ) : undefined}
+            {systemTabs}
+            {apertureDiameterControl}
+          </Stack>
+        </CardContent>
       </Card>
     );
   }
@@ -100,12 +114,18 @@ export function OpticalSystemConfigCard({
         expandIcon={<ExpandMoreIcon />}
         id={`${accordionId}-header`}
       >
-        <Typography variant="h6" component="span">
-          {t('opticalSystem.title')}
-        </Typography>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          {systemId ? <SystemBadge systemId={systemId} /> : undefined}
+          <Typography variant="h6" component="span">
+            {systemId
+              ? t('comparison.label', { system: systemId, label: t('opticalSystem.title') })
+              : t('opticalSystem.title')}
+          </Typography>
+        </Stack>
       </AccordionSummary>
       <AccordionDetails id={`${accordionId}-content`} sx={{ pt: 0 }}>
         <Stack spacing={2}>
+          {systemTabs}
           {apertureDiameterControl}
           <Stack spacing={1}>
             <ControlRow
@@ -130,34 +150,6 @@ export function OpticalSystemConfigCard({
               >
                 {t('opticalSystem.edit')}
               </Button>
-            </ControlRow>
-            <ControlRow
-              labelContent={
-                <Typography id="spectral-mode-toggle-label" variant="subtitle2" component="p">
-                  {t('opticalSystem.spectralMode')}
-                </Typography>
-              }
-            >
-              <ToggleButtonGroup
-                aria-labelledby="spectral-mode-toggle-label"
-                color="primary"
-                exclusive
-                fullWidth
-                size="small"
-                value={spectralMode}
-                onChange={(_, nextMode: SpectralMode | undefined) => {
-                  if (nextMode) {
-                    onSpectralModeChange(nextMode);
-                  }
-                }}
-              >
-                <ToggleButton aria-label={t('opticalSystem.monochromatic')} value="monochromatic">
-                  {t('opticalSystem.monochromatic')}
-                </ToggleButton>
-                <ToggleButton aria-label={t('opticalSystem.polychromatic')} value="polychromatic">
-                  {t('opticalSystem.polychromatic')}
-                </ToggleButton>
-              </ToggleButtonGroup>
             </ControlRow>
             {seeingControls}
           </Stack>

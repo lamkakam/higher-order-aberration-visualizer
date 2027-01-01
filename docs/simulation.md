@@ -9,6 +9,8 @@ The browser passes a [`ConvolvedImageInput`](../src/workers/types.ts) to the wor
 - `apertureDiameterMm`: entrance pupil diameter in millimeters
 - `apertureSettings`: [`ApertureSettings`](../src/types/domain.ts) for circle, square, or regular hexagon apertures, optional matching central obstructions, optional spider vanes, and optional Gaussian apodization
 - `diagnosticWavelengthNm`: wavelength used for representative PSF, Wavefront Map, MTF, sampling wavelength, and coefficient diagnostics; Basic Mode and Advanced Monochromatic send `550`, and Advanced Polychromatic sends the active wavelength tab
+- `systemId`: optional `A` (default) or `B`; comparison mode sends `B` for the second system so the worker keeps both simulations
+- `samplingApertureDiameterMm`: optional aperture diameter that sets the angular sampling of point sources; comparison mode sends the smaller aperture to the system with the larger one, and it defaults to `apertureDiameterMm`
 - `showScaleBar`: whether Simulated Image and PSF PNG renders include burned-in scale bars; defaults to `false` in the UI
 - `spectralMode`: `monochromatic` or `polychromatic`; Basic Mode always sends `monochromatic`
 - `targetId`: one of the supported target ids defined in [`src/types/domain.ts`](../src/types/domain.ts)
@@ -97,7 +99,7 @@ Spider vanes are disabled by default. `spiderVaneCount` must be an integer from 
 
 Gaussian apodization is disabled by default. When enabled, `gaussianApodizationSigmaRatio` must satisfy `0.05 <= ratio <= 1.0` and is interpreted as a true Gaussian standard deviation divided by the outer aperture diameter. The Python aperture helper first builds the geometric aperture, central obstruction, and active spider vanes, then multiplies that amplitude by `exp(-r^2 / (2 * sigma_mm^2))`, where `sigma_mm = gaussianApodizationSigmaRatio * apertureDiameterMm`. The pupil mask remains `amp > 0`, so wavefront support still follows the geometric aperture, obstruction, and spider vanes while the PSF uses the softened amplitude.
 
-When `image_dx_arcmin` is omitted, some targets use target-specific angular sampling. The `snellen_e_20_20` and `snellen_e_20_20_inverted` targets default to a sampling that makes the E occupy about one eighth of the square chart height, while explicit `image_dx_arcmin` values keep the physical 20/20 sizing semantics requested by Python callers. `point_source` defaults to Airy-disc angular sampling for the current aperture. `wide_point_source` defaults to four times the current-aperture point-source sampling, so changing aperture diameter keeps the Airy disc size fixed in pixels while showing a wider angular field. Explicit `image_dx_arcmin` values override both point-source defaults.
+When `image_dx_arcmin` is omitted, some targets use target-specific angular sampling. The `snellen_e_20_20` and `snellen_e_20_20_inverted` targets default to a sampling that makes the E occupy about one eighth of the square chart height, while explicit `image_dx_arcmin` values keep the physical 20/20 sizing semantics requested by Python callers. `point_source` defaults to Airy-disc angular sampling for the current aperture. `wide_point_source` defaults to four times the current-aperture point-source sampling, so changing aperture diameter keeps the Airy disc size fixed in pixels while showing a wider angular field. `sampling_aperture_diameter_mm` replaces the current aperture in both point-source defaults, which lets compared systems share one angular scale. Explicit `image_dx_arcmin` values override both point-source defaults.
 
 ## Rendered Outputs
 
@@ -108,7 +110,9 @@ The worker renders four PNG outputs from each `OpticalSimulation`:
 - wavefront OPD map from [`render_wavefront`](../src/hoa_visualizer_utils/rendering/wavefront.py)
 - MTF plot from [`render_mtf`](../src/hoa_visualizer_utils/rendering/mtf.py)
 
-The MTF plot includes X, Y, and azimuthal-average simulated curves plus a dashed Ideal diffraction-limited reference curve computed from the current f-number, diagnostic wavelength, and plotted spatial-frequency samples.
+The MTF plot includes X, Y, and azimuthal-average simulated curves plus a dashed Ideal diffraction-limited reference curve computed from the current f-number, diagnostic wavelength, and plotted spatial-frequency samples. Its x-axis is normalized to the Dawes' limit of the current aperture, or of `reference_aperture_diameter_mm` when given.
+
+In comparison mode, the worker also renders the wavefront maps of both systems over the range from `shared_wavefront_range_nm` and their MTF plots with the larger aperture as the reference.
 
 The PSF and wavefront Python renderers use a default 10 by 9 inch Matplotlib figure size, which produces approximately 1000 by 900 pixel PNG outputs at Matplotlib's default 100 DPI. Convolved target PNGs render borderless with a canvas matching the convolved array aspect ratio, so a square target renders as a square PNG without Matplotlib's default white figure padding.
 

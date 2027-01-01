@@ -6,43 +6,41 @@ import type {
   SupportedTargetId,
   WavefrontLegendUnit
 } from '../../types/domain';
-import type { ConvolvedImageResult } from '../../workers/types';
 import type { DisplayMode } from '../SettingsDrawer';
 import { supplementalDescriptions, targetOptions } from '../lib/simulationConfig';
-import { desktopStickyTopPx, mobileStickyTopPx } from './lib/defaults';
+import type { SimulatedSystem } from './hooks/useSimulationState';
+import { desktopStickyTopPx, isPointSourceTarget, mobileStickyTopPx } from './lib/defaults';
 import { ResultViewerCard, type ResultLayout, type ResultPanel } from './ResultViewerCard';
 import { WavefrontLegendUnitControl } from './WavefrontLegendUnitControl';
 
 interface SimulatorResultsProps {
-  readonly approximateStrehlContent?: ReactNode;
+  readonly advancedDiagnosticImage: AdvancedDiagnosticImage;
   readonly diagnosticsMessage: string;
   readonly displayMode: DisplayMode;
-  readonly error?: string;
-  readonly isImageLoading: boolean;
   readonly layout: ResultLayout;
-  readonly result?: ConvolvedImageResult;
+  readonly systems: readonly SimulatedSystem[];
   readonly targetId: SupportedTargetId;
-  readonly advancedDiagnosticImage: AdvancedDiagnosticImage;
   readonly wavefrontLegendUnit: WavefrontLegendUnit;
+  readonly renderStrehlContent: (system: SimulatedSystem) => ReactNode;
   readonly onTargetChange: (targetId: SupportedTargetId) => void;
   readonly onWavefrontLegendUnitChange: (unit: WavefrontLegendUnit) => void;
 }
 
 export function SimulatorResults({
-  approximateStrehlContent,
+  advancedDiagnosticImage,
   diagnosticsMessage,
   displayMode,
-  error,
-  isImageLoading,
   layout,
-  result,
+  systems,
   targetId,
-  advancedDiagnosticImage,
   wavefrontLegendUnit,
+  renderStrehlContent,
   onTargetChange,
   onWavefrontLegendUnitChange
 }: SimulatorResultsProps) {
   const { t } = useTranslation();
+  const isComparing = systems.length > 1;
+  const isPointSourceLikeTarget = isPointSourceTarget(targetId);
   const selectedTarget = targetOptions.find((target) => target.id === targetId) ?? targetOptions[0];
   const selectedTargetDescription = t(`targets.${selectedTarget.id}.description`);
   const simulatedImageDescription = t('results.simulatedDescriptionWithTarget', {
@@ -51,63 +49,80 @@ export function SimulatorResults({
   const psfSupplementalDescription = supplementalDescriptions[targetId]
     ? t(`targets.${targetId}.supplementalDescription`)
     : undefined;
-  const simulatedImagePanel: ResultPanel = {
-    id: 'simulated-image',
-    title: t('results.simulatedImage'),
-    altText: t('results.convolvedAltWithTarget', { description: selectedTargetDescription }),
-    imageUrl: result?.imageUrl,
-    statusText: diagnosticsMessage,
-    isLoading: isImageLoading,
-    error,
-    description: simulatedImageDescription
-  };
-  const psfPanel: ResultPanel = {
-    id: 'psf',
-    imageUrl: result?.psfImageUrl,
-    statusText: diagnosticsMessage,
-    isLoading: isImageLoading,
-    error,
-    title: t('results.psf'),
-    description: t('results.psfDescription'),
-    supplementalDescription: psfSupplementalDescription,
-    altText: t('results.psfAlt')
-  };
-  const isPointSourceLikeTarget =
-    targetId === 'point_source' || targetId === 'wide_point_source';
-  const wavefrontPanel: ResultPanel = {
-    id: 'diagnostic',
-    imageUrl: result?.wavefrontImageUrl,
-    statusText: diagnosticsMessage,
-    isLoading: isImageLoading,
-    error,
-    title: t('results.wavefrontMap'),
-    description: t('results.wavefrontDescription'),
-    altText: t('results.wavefrontAlt'),
-    bottomContent: (
-      <WavefrontLegendUnitControl
-        wavefrontLegendUnit={wavefrontLegendUnit}
-        onWavefrontLegendUnitChange={onWavefrontLegendUnitChange}
-      />
-    )
-  };
-  const mtfPanel: ResultPanel = {
-    id: 'diagnostic',
-    imageUrl: result?.mtfImageUrl,
-    statusText: diagnosticsMessage,
-    isLoading: isImageLoading,
-    error,
-    title: t('results.mtf'),
-    description: t('results.mtfDescription'),
-    altText: t('results.mtfAlt')
-  };
-  const selectedDiagnosticPanel =
-    advancedDiagnosticImage === 'mtf' ? mtfPanel : wavefrontPanel;
-  const panels =
-    displayMode === 'basic'
-      ? [simulatedImagePanel]
-      : isPointSourceLikeTarget
-        ? [simulatedImagePanel, selectedDiagnosticPanel]
-        : [simulatedImagePanel, psfPanel, selectedDiagnosticPanel];
+
+  function createPanels({ diagnosticImages, image }: SimulatedSystem): readonly ResultPanel[] {
+    const imageState = {
+      statusText: diagnosticsMessage,
+      isLoading: image.isLoading,
+      error: image.error
+    };
+    const simulatedImagePanel: ResultPanel = {
+      ...imageState,
+      id: 'simulated-image',
+      title: t('results.simulatedImage'),
+      altText: t('results.convolvedAltWithTarget', { description: selectedTargetDescription }),
+      imageUrl: image.result?.imageUrl,
+      description: simulatedImageDescription,
+      supplementalDescription:
+        isComparing && isPointSourceLikeTarget ? t('comparison.pointSourceNote') : undefined
+    };
+    const psfPanel: ResultPanel = {
+      ...imageState,
+      id: 'psf',
+      imageUrl: image.result?.psfImageUrl,
+      title: t('results.psf'),
+      description: t('results.psfDescription'),
+      supplementalDescription: psfSupplementalDescription,
+      altText: t('results.psfAlt')
+    };
+    const diagnosticState = {
+      ...imageState,
+      id: 'diagnostic',
+      error: image.error ?? diagnosticImages.error
+    };
+    // A finished simulation still waits for its diagnostics on the scales shared with the other.
+    const isDiagnosticLoading = (imageUrl: string | undefined) =>
+      image.isLoading || (image.result !== undefined && imageUrl === undefined);
+    const wavefrontPanel: ResultPanel = {
+      ...diagnosticState,
+      imageUrl: diagnosticImages.wavefrontImageUrl,
+      isLoading: isDiagnosticLoading(diagnosticImages.wavefrontImageUrl),
+      title: t('results.wavefrontMap'),
+      description: t('results.wavefrontDescription'),
+      supplementalDescription: isComparing ? t('comparison.wavefrontNote') : undefined,
+      altText: t('results.wavefrontAlt'),
+      bottomContent: (
+        <WavefrontLegendUnitControl
+          wavefrontLegendUnit={wavefrontLegendUnit}
+          onWavefrontLegendUnitChange={onWavefrontLegendUnitChange}
+        />
+      )
+    };
+    const mtfPanel: ResultPanel = {
+      ...diagnosticState,
+      imageUrl: diagnosticImages.mtfImageUrl,
+      isLoading: isDiagnosticLoading(diagnosticImages.mtfImageUrl),
+      title: t('results.mtf'),
+      description: t('results.mtfDescription'),
+      supplementalDescription: isComparing ? t('comparison.mtfNote') : undefined,
+      altText: t('results.mtfAlt')
+    };
+    const selectedDiagnosticPanel =
+      advancedDiagnosticImage === 'mtf' ? mtfPanel : wavefrontPanel;
+
+    if (displayMode === 'basic') {
+      return [simulatedImagePanel];
+    }
+
+    return isPointSourceLikeTarget
+      ? [simulatedImagePanel, selectedDiagnosticPanel]
+      : [simulatedImagePanel, psfPanel, selectedDiagnosticPanel];
+  }
+
+  const [result, comparison] = systems.map((system) => ({
+    panels: createPanels(system),
+    strehlContent: renderStrehlContent(system)
+  }));
 
   return (
     <Box
@@ -129,9 +144,10 @@ export function SimulatorResults({
       }}
     >
       <ResultViewerCard
-        panels={panels}
+        panels={result.panels}
         layout={layout}
-        strehlContent={approximateStrehlContent}
+        strehlContent={result.strehlContent}
+        comparison={comparison}
         targetId={targetId}
         onTargetChange={onTargetChange}
       />

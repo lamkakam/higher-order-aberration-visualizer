@@ -1,6 +1,7 @@
 import type { WorkerClient } from '../workers/client';
 import type {
   ApertureMaskResult,
+  ComparisonDiagnosticsResult,
   ConvolvedImageInput,
   ConvolvedImageResult,
   OpticsWorkerApi,
@@ -33,6 +34,14 @@ export function createMockWorkerClient(
         mtfImageUrl: `data:image/png;base64,${window.btoa(`${input.targetId}-mtf`)}`,
         diagnostics
       };
+    },
+    async renderComparisonDiagnostics(): Promise<ComparisonDiagnosticsResult> {
+      const createImages = (systemId: string) => ({
+        wavefrontImageUrl: `data:image/png;base64,${window.btoa(`shared-wavefront-${systemId}`)}`,
+        mtfImageUrl: `data:image/png;base64,${window.btoa(`shared-mtf-${systemId}`)}`
+      });
+
+      return { A: createImages('A'), B: createImages('B') };
     },
     async renderApertureMask(): Promise<ApertureMaskResult> {
       return {

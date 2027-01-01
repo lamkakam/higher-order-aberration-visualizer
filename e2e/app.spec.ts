@@ -371,3 +371,51 @@ test('keeps the result viewer compact and sticky in advanced mode on small scree
     expect(height).toBeLessThanOrEqual(385);
   }
 });
+
+async function startComparison(page: Page) {
+  await page.getByRole('switch', { name: 'Compare two systems' }).click();
+
+  for (const systemId of ['A', 'B']) {
+    await expect(
+      page.getByRole('button', {
+        name: `Open enlarged System ${systemId}: Simulated Image image`
+      })
+    ).toBeVisible({ timeout: 60_000 });
+  }
+}
+
+test('compares two systems side by side in advanced mode on desktop', async ({ page }) => {
+  await openAppAndAcceptTerms(page);
+  await enableAdvancedMode(page);
+  await waitForPrimaryImageReady(page);
+  await startComparison(page);
+
+  const systemB = page.getByRole('group', { name: 'System B', exact: true });
+  await systemB.getByLabel('Aperture Diameter (mm)').fill('3');
+  await systemB.getByLabel('Aperture Diameter (mm)').blur();
+  await getResultViewer(page).getByRole('tab', { name: 'Wavefront Map' }).click();
+
+  const boxes = await Promise.all(
+    ['A', 'B'].map(async (systemId) => {
+      const image = page.getByRole('img', { name: `System ${systemId}: Rendered wavefront map` });
+      await expect(image).toBeVisible({ timeout: 60_000 });
+
+      return image.boundingBox();
+    })
+  );
+  expect(boxes[0]?.y).toBe(boxes[1]?.y);
+  expect(boxes[0]?.x).toBeLessThan(boxes[1]?.x ?? 0);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('compares two systems without horizontal overflow on small screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAppAndAcceptTerms(page);
+  await waitForPrimaryImageReady(page);
+  await startComparison(page);
+
+  await page.getByRole('tab', { name: 'System B' }).click();
+  await expect(page.getByLabel('Aperture Diameter (mm)')).toHaveCount(1);
+  await expect(page.getByText('Z(3,-1)', { exact: true })).toHaveCount(1);
+  await expectNoHorizontalOverflow(page);
+});

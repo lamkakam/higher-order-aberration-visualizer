@@ -12,11 +12,13 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
+import { alpha } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
-import { memo, useCallback, useId, useState } from 'react';
+import { memo, type ReactNode, useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ZernikeCoefficientKey } from '../../types/domain';
+import type { SystemId, ZernikeCoefficientKey } from '../../types/domain';
 import { CommitSlider } from '../CommitSlider';
+import { SystemBadge, systemColors } from '../SystemBadge';
 import {
   type ZernikeTerm,
   micronsToWaves,
@@ -48,40 +50,99 @@ const higherOrderZernikeTermGroups = higherOrderZernikeOrders.map((order) => ({
   terms: zernikeTerms.filter((term) => term.n === order)
 }));
 
-interface AberrationSlidersCardProps {
-  readonly wavelengthNm: number;
+const comparisonGridSx = {
+  display: 'grid',
+  gap: 1.5,
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }
+};
+
+export interface AberrationSystem {
+  readonly id: SystemId;
   readonly values: Record<ZernikeCoefficientKey, number>;
+  readonly syncWavelengthCoefficients: boolean;
   readonly onValueChange: (key: ZernikeCoefficientKey, value: number) => void;
   readonly onReset: () => void;
-  readonly showWavelengthSyncControls?: boolean;
-  readonly syncWavelengthCoefficients?: boolean;
-  readonly onSyncWavelengthCoefficientsChange?: (enabled: boolean) => void;
-  readonly onResetAllWavelengths?: () => void;
+  readonly onResetAllWavelengths: () => void;
+  readonly onSyncWavelengthCoefficientsChange: (enabled: boolean) => void;
+}
+
+interface AberrationSlidersCardProps {
+  readonly wavelengthNm: number;
+  readonly showWavelengthSyncControls: boolean;
+  /** One system, or the two compared systems, which then share the labels of each term. */
+  readonly systems: readonly AberrationSystem[];
 }
 
 export function AberrationSlidersCard({
   wavelengthNm,
-  values,
-  onValueChange,
-  onReset,
-  showWavelengthSyncControls = false,
-  syncWavelengthCoefficients = true,
-  onSyncWavelengthCoefficientsChange,
-  onResetAllWavelengths
+  showWavelengthSyncControls,
+  systems
 }: AberrationSlidersCardProps) {
   const { t } = useTranslation();
   const [displayUnit, setDisplayUnit] = useState<CoefficientDisplayUnit>('wave');
   const [resetVersion, setResetVersion] = useState(0);
+  const isComparing = systems.length > 1;
 
-  const handleReset = useCallback(() => {
-    setResetVersion((currentVersion) => currentVersion + 1);
-    onReset();
-  }, [onReset]);
+  function renderResetButtons({ id, onReset, onResetAllWavelengths }: AberrationSystem) {
+    const resetButtons = [
+      { label: t('aberrations.reset'), name: t('aberrations.resetAria'), reset: onReset },
+      ...(showWavelengthSyncControls
+        ? [
+            {
+              label: t('aberrations.resetAllWavelengths'),
+              name: t('aberrations.resetAllWavelengths'),
+              reset: onResetAllWavelengths
+            }
+          ]
+        : [])
+    ];
 
-  const handleResetAllWavelengths = useCallback(() => {
-    setResetVersion((currentVersion) => currentVersion + 1);
-    onResetAllWavelengths?.();
-  }, [onResetAllWavelengths]);
+    return resetButtons.map(({ label, name, reset }) => (
+      <Button
+        key={label}
+        aria-label={getSystemControlLabel(isComparing ? id : undefined, name, t)}
+        color={systemColors[id]}
+        variant="outlined"
+        onClick={() => {
+          setResetVersion((currentVersion) => currentVersion + 1);
+          reset();
+        }}
+      >
+        {label}
+      </Button>
+    ));
+  }
+
+  function renderSyncSwitch({
+    id,
+    syncWavelengthCoefficients,
+    onSyncWavelengthCoefficientsChange
+  }: AberrationSystem) {
+    return showWavelengthSyncControls ? (
+      <FormControlLabel
+        control={
+          <Switch
+            checked={syncWavelengthCoefficients}
+            color={systemColors[id]}
+            onChange={(_, checked) => {
+              onSyncWavelengthCoefficientsChange(checked);
+            }}
+            slotProps={{
+              input: {
+                role: 'switch',
+                'aria-label': getSystemControlLabel(
+                  isComparing ? id : undefined,
+                  t('aberrations.syncWavelengths'),
+                  t
+                )
+              }
+            }}
+          />
+        }
+        label={t('aberrations.syncWavelengths')}
+      />
+    ) : undefined;
+  }
 
   return (
     <Card variant="outlined">
@@ -90,20 +151,11 @@ export function AberrationSlidersCard({
           <Typography variant="h6" component="h2">
             {t('aberrations.title')}
           </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            <Button aria-label={t('aberrations.resetAria')} variant="outlined" onClick={handleReset}>
-              {t('aberrations.reset')}
-            </Button>
-            {showWavelengthSyncControls ? (
-              <Button
-                aria-label={t('aberrations.resetAllWavelengths')}
-                variant="outlined"
-                onClick={handleResetAllWavelengths}
-              >
-                {t('aberrations.resetAllWavelengths')}
-              </Button>
-            ) : undefined}
-          </Box>
+          {isComparing ? undefined : (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {renderResetButtons(systems[0])}
+            </Box>
+          )}
           <Stack spacing={1}>
             <Typography variant="body2">{t('aberrations.coefficientUnit')}</Typography>
             <ButtonGroup aria-label={t('aberrations.coefficientUnit')} size="small" variant="outlined">
@@ -120,29 +172,29 @@ export function AberrationSlidersCard({
                 </Button>
               ))}
             </ButtonGroup>
-            {showWavelengthSyncControls ? (
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={syncWavelengthCoefficients}
-                    onChange={(_, checked) => {
-                      onSyncWavelengthCoefficientsChange?.(checked);
-                    }}
-                  />
-                }
-                label={t('aberrations.syncWavelengths')}
-              />
-            ) : undefined}
+            {isComparing ? undefined : renderSyncSwitch(systems[0])}
           </Stack>
+          {isComparing ? (
+            <Box sx={comparisonGridSx}>
+              {systems.map((system) => (
+                <SystemSubCard key={system.id} systemId={system.id}>
+                  <Box sx={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                    <SystemBadge systemId={system.id} />
+                    {renderResetButtons(system)}
+                    {renderSyncSwitch(system)}
+                  </Box>
+                </SystemSubCard>
+              ))}
+            </Box>
+          ) : undefined}
           <Stack spacing={1.5}>
             <ZernikeControlsAccordion
               title={t('aberrations.lowerOrder')}
               terms={lowerOrderZernikeTerms}
-              values={values}
+              systems={systems}
               wavelengthNm={wavelengthNm}
               displayUnit={displayUnit}
               resetVersion={resetVersion}
-              onValueChange={onValueChange}
             />
             <Typography variant="h6" component="h3" sx={{ pt: 1 }}>
               {t('aberrations.higherOrder')}
@@ -152,11 +204,10 @@ export function AberrationSlidersCard({
                 key={group.order}
                 title={t(`aberrations.orders.${group.order}`)}
                 terms={group.terms}
-                values={values}
+                systems={systems}
                 wavelengthNm={wavelengthNm}
                 displayUnit={displayUnit}
                 resetVersion={resetVersion}
-                onValueChange={onValueChange}
               />
             ))}
           </Stack>
@@ -169,21 +220,19 @@ export function AberrationSlidersCard({
 interface ZernikeControlsAccordionProps {
   readonly title: string;
   readonly terms: readonly ZernikeTerm[];
-  readonly values: Record<ZernikeCoefficientKey, number>;
+  readonly systems: readonly AberrationSystem[];
   readonly wavelengthNm: number;
   readonly displayUnit: CoefficientDisplayUnit;
   readonly resetVersion: number;
-  readonly onValueChange: (key: ZernikeCoefficientKey, value: number) => void;
 }
 
 function ZernikeControlsAccordion({
   title,
   terms,
-  values,
+  systems,
   wavelengthNm,
   displayUnit,
-  resetVersion,
-  onValueChange
+  resetVersion
 }: ZernikeControlsAccordionProps) {
   const accordionId = useId();
 
@@ -224,48 +273,77 @@ function ZernikeControlsAccordion({
         id={`${accordionId}-content`}
         sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 0 }}
       >
-        {terms.map((term) => (
-          <AberrationCoefficientRow
-            key={term.key}
-            term={term}
-            value={values[term.key]}
-            wavelengthNm={wavelengthNm}
-            displayUnit={displayUnit}
-            resetVersion={resetVersion}
-            onValueChange={onValueChange}
-          />
-        ))}
+        {terms.map((term) =>
+          systems.length > 1 ? (
+            <Stack
+              key={term.key}
+              spacing={1}
+              sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}
+            >
+              <ZernikeTermChips term={term} />
+              <Box sx={comparisonGridSx}>
+                {systems.map((system) => (
+                  <SystemSubCard key={system.id} systemId={system.id}>
+                    <AberrationCoefficientSlider
+                      term={term}
+                      value={system.values[term.key]}
+                      wavelengthNm={wavelengthNm}
+                      displayUnit={displayUnit}
+                      resetVersion={resetVersion}
+                      comparedSystemId={system.id}
+                      onValueChange={system.onValueChange}
+                    />
+                  </SystemSubCard>
+                ))}
+              </Box>
+            </Stack>
+          ) : (
+            <AberrationCoefficientSlider
+              key={term.key}
+              term={term}
+              value={systems[0].values[term.key]}
+              wavelengthNm={wavelengthNm}
+              displayUnit={displayUnit}
+              resetVersion={resetVersion}
+              onValueChange={systems[0].onValueChange}
+            />
+          )
+        )}
       </AccordionDetails>
     </Accordion>
   );
 }
 
-interface AberrationCoefficientRowProps {
+interface AberrationCoefficientSliderProps {
   readonly term: ZernikeTerm;
   readonly value: number;
   readonly wavelengthNm: number;
   readonly displayUnit: CoefficientDisplayUnit;
   readonly resetVersion: number;
+  readonly comparedSystemId?: SystemId;
   readonly onValueChange: (key: ZernikeCoefficientKey, value: number) => void;
 }
 
-const AberrationCoefficientRow = memo(function AberrationCoefficientRow({
+const AberrationCoefficientSlider = memo(function AberrationCoefficientSlider({
   term,
   value,
   wavelengthNm,
   displayUnit,
   resetVersion,
+  comparedSystemId,
   onValueChange
-}: AberrationCoefficientRowProps) {
+}: AberrationCoefficientSliderProps) {
   const { t } = useTranslation();
   const translatedLabel = getZernikeTermLabel(term, t, 'full');
-  const zernikeNotation = `Z(${term.n},${term.m})`;
-  const coefficientLabel = t('aberrations.coefficientLabel', {
-    label: translatedLabel,
-    m: term.m,
-    n: term.n
-  });
-  const visibleLabelChips = getVisibleZernikeLabelChips(term, t);
+  const coefficientLabel = getSystemControlLabel(
+    comparedSystemId,
+    t('aberrations.coefficientLabel', {
+      label: translatedLabel,
+      m: term.m,
+      n: term.n
+    }),
+    t
+  );
 
   const commitSliderValue = useCallback(
     (nextValue: number) => {
@@ -281,19 +359,13 @@ const AberrationCoefficientRow = memo(function AberrationCoefficientRow({
     <Box>
       <CommitSlider
         ariaLabel={coefficientLabel}
+        color={comparedSystemId ? systemColors[comparedSystemId] : undefined}
         label={
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-            {visibleLabelChips.map((labelChip) => (
-              <Chip
-                key={labelChip}
-                label={labelChip}
-                size="small"
-                variant="outlined"
-                sx={{ maxWidth: '100%' }}
-              />
-            ))}
-            <Chip label={zernikeNotation} size="small" variant="outlined" />
-          </Box>
+          comparedSystemId ? (
+            <SystemBadge systemId={comparedSystemId} />
+          ) : (
+            <ZernikeTermChips term={term} />
+          )
         }
         min={zernikeCoefficientMin}
         max={zernikeCoefficientMax}
@@ -321,7 +393,7 @@ const AberrationCoefficientRow = memo(function AberrationCoefficientRow({
             wavelengthNm
           ),
           inputStep: zernikeCoefficientStep,
-          testId: `zernike-value-${term.key}`
+          testId: `zernike-value-${term.key}${comparedSystemId ? `-${comparedSystemId}` : ''}`
         }}
         inputSyncKey={`${displayUnit}-${wavelengthNm}-${resetVersion}`}
         valueLabelDisplay="auto"
@@ -334,6 +406,59 @@ const AberrationCoefficientRow = memo(function AberrationCoefficientRow({
     </Box>
   );
 });
+
+interface ZernikeTermChipsProps {
+  readonly term: ZernikeTerm;
+}
+
+function ZernikeTermChips({ term }: ZernikeTermChipsProps) {
+  const { t } = useTranslation();
+
+  return (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+      {getVisibleZernikeLabelChips(term, t).map((labelChip) => (
+        <Chip
+          key={labelChip}
+          label={labelChip}
+          size="small"
+          variant="outlined"
+          sx={{ maxWidth: '100%' }}
+        />
+      ))}
+      <Chip label={`Z(${term.n},${term.m})`} size="small" variant="outlined" />
+    </Box>
+  );
+}
+
+interface SystemSubCardProps {
+  readonly systemId: SystemId;
+  readonly children: ReactNode;
+}
+
+function SystemSubCard({ systemId, children }: SystemSubCardProps) {
+  return (
+    <Box
+      sx={(theme) => {
+        const color = theme.palette[systemColors[systemId]].main;
+
+        return {
+          bgcolor: alpha(color, 0.06),
+          border: 1,
+          borderColor: alpha(color, 0.3),
+          borderRadius: 1,
+          minWidth: 0,
+          p: 1
+        };
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+function getSystemControlLabel(systemId: SystemId | undefined, label: string, t: TFunction) {
+  return systemId ? t('comparison.label', { system: systemId, label }) : label;
+}
 
 function getVisibleZernikeLabelChips(term: ZernikeTerm, t: TFunction): readonly string[] {
   const label = getZernikeMainLabel(term, t, 'compact');

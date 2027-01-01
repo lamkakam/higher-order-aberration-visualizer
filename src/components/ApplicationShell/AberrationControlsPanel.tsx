@@ -2,59 +2,58 @@ import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import { useTranslation } from 'react-i18next';
-import type { ZernikeCoefficientKey } from '../../types/domain';
 import { AberrationSlidersCard } from '../AberrationSlidersCard';
-import {
-  spectralWavelengths,
-  type SpectralWavelength,
-  type ZernikeCoefficientMap,
-  type ZernikeCoefficientsByWavelength
-} from './lib/defaults';
+import type { SimulatedSystem } from './hooks/useSimulationState';
+import { spectralWavelengths, type SpectralWavelength } from './lib/defaults';
 
 interface AberrationControlsPanelProps {
   readonly isPolychromatic: boolean;
   readonly selectedWavelength: SpectralWavelength;
-  readonly syncWavelengthCoefficients: boolean;
-  readonly zernikeCoefficients: ZernikeCoefficientMap;
-  readonly zernikeCoefficientsByWavelength: ZernikeCoefficientsByWavelength;
-  readonly onResetAllWavelengths: () => void;
-  readonly onResetZernikeCoefficients: (wavelength: SpectralWavelength) => void;
+  readonly systems: readonly SimulatedSystem[];
   readonly onSelectedWavelengthChange: (wavelength: SpectralWavelength) => void;
-  readonly onSyncWavelengthCoefficientsChange: (enabled: boolean) => void;
-  readonly onZernikeCoefficientChange: (
-    wavelength: SpectralWavelength,
-    key: ZernikeCoefficientKey,
-    value: number
-  ) => void;
 }
 
 export function AberrationControlsPanel({
   isPolychromatic,
   selectedWavelength,
-  syncWavelengthCoefficients,
-  zernikeCoefficients,
-  zernikeCoefficientsByWavelength,
-  onResetAllWavelengths,
-  onResetZernikeCoefficients,
-  onSelectedWavelengthChange,
-  onSyncWavelengthCoefficientsChange,
-  onZernikeCoefficientChange
+  systems,
+  onSelectedWavelengthChange
 }: AberrationControlsPanelProps) {
   const { t } = useTranslation();
+  const wavelengthNm = isPolychromatic ? selectedWavelength : 550;
+  const slidersCard = (
+    <AberrationSlidersCard
+      wavelengthNm={wavelengthNm}
+      showWavelengthSyncControls={isPolychromatic}
+      systems={systems.map(
+        ({
+          id,
+          state,
+          resetAllZernikeCoefficients,
+          resetZernikeCoefficients,
+          update,
+          updateZernikeCoefficient
+        }) => ({
+          id,
+          values: state.zernikeCoefficientsByWavelength[wavelengthNm],
+          syncWavelengthCoefficients: state.syncWavelengthCoefficients,
+          onValueChange: (key, value) => {
+            updateZernikeCoefficient(wavelengthNm, key, value);
+          },
+          onReset: () => {
+            resetZernikeCoefficients(wavelengthNm);
+          },
+          onResetAllWavelengths: resetAllZernikeCoefficients,
+          onSyncWavelengthCoefficientsChange: (syncWavelengthCoefficients) => {
+            update({ syncWavelengthCoefficients });
+          }
+        })
+      )}
+    />
+  );
 
   if (!isPolychromatic) {
-    return (
-      <AberrationSlidersCard
-        wavelengthNm={550}
-        values={zernikeCoefficients}
-        onValueChange={(key, value) => {
-          onZernikeCoefficientChange(550, key, value);
-        }}
-        onReset={() => {
-          onResetZernikeCoefficients(550);
-        }}
-      />
-    );
+    return slidersCard;
   }
 
   return (
@@ -70,20 +69,7 @@ export function AberrationControlsPanel({
           <Tab key={wavelength} label={`${wavelength} nm`} value={wavelength} />
         ))}
       </Tabs>
-      <AberrationSlidersCard
-        wavelengthNm={selectedWavelength}
-        values={zernikeCoefficientsByWavelength[selectedWavelength]}
-        onValueChange={(key, value) => {
-          onZernikeCoefficientChange(selectedWavelength, key, value);
-        }}
-        onReset={() => {
-          onResetZernikeCoefficients(selectedWavelength);
-        }}
-        showWavelengthSyncControls
-        syncWavelengthCoefficients={syncWavelengthCoefficients}
-        onSyncWavelengthCoefficientsChange={onSyncWavelengthCoefficientsChange}
-        onResetAllWavelengths={onResetAllWavelengths}
-      />
+      {slidersCard}
     </Stack>
   );
 }
