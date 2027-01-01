@@ -1,7 +1,6 @@
 import Box from '@mui/material/Box';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SxProps, Theme } from '@mui/material/styles';
 import type {
   AdvancedDiagnosticImage,
   SupportedTargetId,
@@ -9,14 +8,9 @@ import type {
 } from '../../types/domain';
 import type { ConvolvedImageResult } from '../../workers/types';
 import type { DisplayMode } from '../SettingsDrawer';
-import { SimulatedImageCard } from '../SimulatedImageCard';
 import { supplementalDescriptions, targetOptions } from '../lib/simulationConfig';
-import { AdvancedResultCard, type AdvancedResultPanel } from './AdvancedResultCard';
-import {
-  advancedGridHalfGapPx,
-  desktopStickyTopPx,
-  mobileStickyTopPx
-} from './lib/defaults';
+import { desktopStickyTopPx, mobileStickyTopPx } from './lib/defaults';
+import { ResultViewerCard, type ResultLayout, type ResultPanel } from './ResultViewerCard';
 import { WavefrontLegendUnitControl } from './WavefrontLegendUnitControl';
 
 interface SimulatorResultsProps {
@@ -25,11 +19,12 @@ interface SimulatorResultsProps {
   readonly displayMode: DisplayMode;
   readonly error?: string;
   readonly isImageLoading: boolean;
-  readonly isSmUp: boolean;
+  readonly layout: ResultLayout;
   readonly result?: ConvolvedImageResult;
   readonly targetId: SupportedTargetId;
   readonly advancedDiagnosticImage: AdvancedDiagnosticImage;
   readonly wavefrontLegendUnit: WavefrontLegendUnit;
+  readonly onTargetChange: (targetId: SupportedTargetId) => void;
   readonly onWavefrontLegendUnitChange: (unit: WavefrontLegendUnit) => void;
 }
 
@@ -39,11 +34,12 @@ export function SimulatorResults({
   displayMode,
   error,
   isImageLoading,
-  isSmUp,
+  layout,
   result,
   targetId,
   advancedDiagnosticImage,
   wavefrontLegendUnit,
+  onTargetChange,
   onWavefrontLegendUnitChange
 }: SimulatorResultsProps) {
   const { t } = useTranslation();
@@ -55,25 +51,17 @@ export function SimulatorResults({
   const psfSupplementalDescription = supplementalDescriptions[targetId]
     ? t(`targets.${targetId}.supplementalDescription`)
     : undefined;
-  const shouldMergeAdvancedResults = displayMode === 'advanced' && isSmUp;
-  const stickyImageCardMaskSx = createStickyImageCardMaskSx(displayMode);
-  const desktopStickyImageCardMaskSx = {
-    ...stickyImageCardMaskSx,
-    '&::before': {
-      ...stickyImageCardMaskSx['&::before'],
-      display: { xs: 'none', sm: 'block' }
-    }
-  } satisfies SxProps<Theme>;
-  const simulatedImagePanel: AdvancedResultPanel = {
+  const simulatedImagePanel: ResultPanel = {
     id: 'simulated-image',
+    title: t('results.simulatedImage'),
+    altText: t('results.convolvedAltWithTarget', { description: selectedTargetDescription }),
     imageUrl: result?.imageUrl,
     statusText: diagnosticsMessage,
     isLoading: isImageLoading,
     error,
-    description: simulatedImageDescription,
-    aboveAccordionContent: shouldMergeAdvancedResults ? undefined : approximateStrehlContent
+    description: simulatedImageDescription
   };
-  const psfPanel: AdvancedResultPanel = {
+  const psfPanel: ResultPanel = {
     id: 'psf',
     imageUrl: result?.psfImageUrl,
     statusText: diagnosticsMessage,
@@ -86,8 +74,8 @@ export function SimulatorResults({
   };
   const isPointSourceLikeTarget =
     targetId === 'point_source' || targetId === 'wide_point_source';
-  const wavefrontPanel: AdvancedResultPanel = {
-    id: 'wavefront-map',
+  const wavefrontPanel: ResultPanel = {
+    id: 'diagnostic',
     imageUrl: result?.wavefrontImageUrl,
     statusText: diagnosticsMessage,
     isLoading: isImageLoading,
@@ -102,8 +90,8 @@ export function SimulatorResults({
       />
     )
   };
-  const mtfPanel: AdvancedResultPanel = {
-    id: 'mtf',
+  const mtfPanel: ResultPanel = {
+    id: 'diagnostic',
     imageUrl: result?.mtfImageUrl,
     statusText: diagnosticsMessage,
     isLoading: isImageLoading,
@@ -114,94 +102,39 @@ export function SimulatorResults({
   };
   const selectedDiagnosticPanel =
     advancedDiagnosticImage === 'mtf' ? mtfPanel : wavefrontPanel;
-  const advancedResultPanels =
-    isPointSourceLikeTarget
-      ? ([simulatedImagePanel, selectedDiagnosticPanel] as const)
-      : ([simulatedImagePanel, psfPanel, selectedDiagnosticPanel] as const);
-
-  if (shouldMergeAdvancedResults) {
-    return (
-      <Box
-        sx={{
-          ...stickyImageCardMaskSx,
-          alignSelf: 'stretch',
-          minWidth: 0,
-          position: 'sticky',
-          top: desktopStickyTopPx,
-          zIndex: 3
-        }}
-      >
-        <AdvancedResultCard
-          panels={advancedResultPanels}
-          sharedAboveAccordionContent={approximateStrehlContent}
-        />
-      </Box>
-    );
-  }
+  const panels =
+    displayMode === 'basic'
+      ? [simulatedImagePanel]
+      : isPointSourceLikeTarget
+        ? [simulatedImagePanel, selectedDiagnosticPanel]
+        : [simulatedImagePanel, psfPanel, selectedDiagnosticPanel];
 
   return (
-    <>
-      <Box
-        sx={{
-          ...stickyImageCardMaskSx,
-          alignSelf: { xs: 'start', sm: 'stretch' },
-          minWidth: 0,
-          position: 'sticky',
-          top: { xs: mobileStickyTopPx, sm: desktopStickyTopPx },
-          zIndex: 3
-        }}
-      >
-        <SimulatedImageCard {...simulatedImagePanel} />
-      </Box>
-      {displayMode === 'advanced' && !isPointSourceLikeTarget ? (
-        <Box
-          sx={{
-            ...desktopStickyImageCardMaskSx,
-            alignSelf: { xs: 'start', sm: 'stretch' },
-            minWidth: 0,
-            position: { xs: 'static', sm: 'sticky' },
-            top: { sm: desktopStickyTopPx },
-            zIndex: { sm: 2 }
-          }}
-        >
-          <SimulatedImageCard {...psfPanel} />
-        </Box>
-      ) : undefined}
-      {displayMode === 'advanced' ? (
-        <Box
-          sx={{
-            ...desktopStickyImageCardMaskSx,
-            alignSelf: { xs: 'start', sm: 'stretch' },
-            minWidth: 0,
-            position: { xs: 'static', sm: 'sticky' },
-            top: { sm: desktopStickyTopPx },
-            zIndex: { sm: 2 }
-          }}
-        >
-          <SimulatedImageCard {...selectedDiagnosticPanel} />
-        </Box>
-      ) : undefined}
-    </>
+    <Box
+      sx={{
+        // Hides page content scrolling through the gap above the sticky card.
+        '&::before': {
+          bgcolor: 'background.default',
+          bottom: 0,
+          content: '""',
+          left: 0,
+          position: 'absolute',
+          right: 0,
+          top: { xs: `-${mobileStickyTopPx}px`, sm: `-${desktopStickyTopPx}px` }
+        },
+        minWidth: 0,
+        position: 'sticky',
+        top: { xs: mobileStickyTopPx, sm: desktopStickyTopPx },
+        zIndex: 3
+      }}
+    >
+      <ResultViewerCard
+        panels={panels}
+        layout={layout}
+        strehlContent={approximateStrehlContent}
+        targetId={targetId}
+        onTargetChange={onTargetChange}
+      />
+    </Box>
   );
-}
-
-function createStickyImageCardMaskSx(displayMode: DisplayMode) {
-  const desktopAdvancedMaskOffset =
-    displayMode === 'advanced' ? `-${advancedGridHalfGapPx}px` : 0;
-
-  return {
-    '&::before': {
-      bgcolor: 'background.default',
-      bottom: 0,
-      content: '""',
-      left: { xs: 0, sm: desktopAdvancedMaskOffset },
-      position: 'absolute',
-      right: { xs: 0, sm: desktopAdvancedMaskOffset },
-      top: { xs: `-${mobileStickyTopPx}px`, sm: `-${desktopStickyTopPx}px` }
-    },
-    '& > *': {
-      position: 'relative',
-      zIndex: 1
-    }
-  } satisfies SxProps<Theme>;
 }

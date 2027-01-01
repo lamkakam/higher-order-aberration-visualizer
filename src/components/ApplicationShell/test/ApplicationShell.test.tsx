@@ -14,7 +14,6 @@ import type {
 
 const psfCutoffNote =
   'The PSF chart may show a clear intensity cutoff around the central region. This limit is intentional: it keeps chart generation responsive while reducing memory use and computational cost, without changing the underlying optical simulation.';
-const enlargementHint = 'Click the image to view it enlarged.';
 const termsAcceptedStorageKey = 'hoaTermsOfUseAccepted';
 const termsLinkHref =
   'https://redirect.github.com/lamkakam/higher-order-aberration-visualizer/blob/main/LICENSE';
@@ -271,9 +270,6 @@ it('switches the analysis image in advanced display to MTF without recomputing',
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
   expect(screen.getByRole('heading', { name: 'MTF' })).toBeInTheDocument();
-  expect(
-    screen.getByText('The modulation transfer function for the current optical system.', { exact: false })
-  ).toBeInTheDocument();
   expect(screen.getByAltText('Rendered modulation transfer function plot')).toHaveAttribute(
     'src',
     'data:image/png;base64,bG9nbWFyX2NoYXJ0LW10Zg=='
@@ -455,21 +451,19 @@ it.each(['fr-FR'])(
 it('renders core UI text through the English translation file', async () => {
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
-  expect(screen.getByRole('heading', { name: 'Optical System Config' })).toBeInTheDocument();
   expect(screen.getByLabelText('Aperture Diameter (mm)')).toHaveValue('6');
   expect(screen.getByRole('heading', { name: 'Optical Aberrations (Zernike)' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Reset aberrations' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Simulated Image' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Simulation Results' })).toBeInTheDocument();
 });
 
 it('renders representative core UI text through the Traditional Chinese translation file', async () => {
   renderAtPath('/zh-Hant/basic');
 
-  expect(await screen.findByRole('heading', { name: '光學系統設定' })).toBeInTheDocument();
-  expect(screen.getByLabelText('口徑 (mm)')).toHaveValue('6');
+  expect(await screen.findByLabelText('口徑 (mm)')).toHaveValue('6');
   expect(screen.getByRole('heading', { name: '光學像差 (Zernike)' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '重設像差' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: '模擬影像' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: '模擬結果' })).toBeInTheDocument();
 });
 
 it('keeps Traditional Chinese settings mode labels on one line', async () => {
@@ -492,11 +486,10 @@ it('keeps Traditional Chinese settings mode labels on one line', async () => {
 it('renders representative core UI text through the Simplified Chinese translation file', async () => {
   renderAtPath('/zh-Hans/basic');
 
-  expect(await screen.findByRole('heading', { name: '光学系统配置' })).toBeInTheDocument();
   expect(await screen.findByLabelText('口径 (mm)')).toHaveValue('6');
   expect(screen.getByRole('heading', { name: '光学像差 (泽尼克)' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '重置像差' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: '模拟图像' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: '模拟结果' })).toBeInTheDocument();
 });
 
 it('shows an app-level initialization mask while the worker initializes', async () => {
@@ -541,16 +534,6 @@ it('renders default aperture and supported target options', async () => {
   const user = userEvent.setup();
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
-  const opticalSystemSummary = screen.getByRole('button', { name: 'Optical System Config' });
-  const opticalSystemAccordion = opticalSystemSummary.closest('.MuiAccordion-root');
-
-  expect(opticalSystemSummary).toHaveAttribute('aria-expanded', 'true');
-  expect(opticalSystemSummary).toHaveStyle({
-    backgroundColor: 'rgb(255, 255, 255)'
-  });
-  expect(opticalSystemAccordion).toHaveStyle({
-    overflow: 'hidden'
-  });
   expect(screen.getByLabelText('Aperture Diameter (mm)')).toHaveValue('6');
   expect(screen.getByText('Aperture Diameter (mm)', { selector: 'label' })).toHaveAttribute(
     'for',
@@ -559,6 +542,8 @@ it('renders default aperture and supported target options', async () => {
   expect(screen.getByLabelText('Aperture Diameter (mm)')).toHaveAttribute('autocomplete', 'off');
   expect(screen.queryByText('Minimum value is 0.5.')).not.toBeInTheDocument();
 
+  const resultViewer = within(screen.getByRole('region', { name: 'Simulation Results' }));
+  expect(resultViewer.getByLabelText('Target')).toBeInTheDocument();
   await user.click(screen.getByLabelText('Target'));
 
   expect(screen.getByText('Target', { selector: 'label' })).toHaveAttribute('for', 'target-select');
@@ -601,11 +586,16 @@ it('shows aperture mask controls only in advanced mode', async () => {
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
   expect(screen.queryByRole('button', { name: 'Edit aperture mask' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Optical System Config')).not.toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Settings' }));
   await user.click(screen.getByRole('button', { name: 'Advanced' }));
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
+  expect(screen.getByRole('button', { name: 'Optical System Config' })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  );
   expect(screen.getByRole('button', { name: 'Edit aperture mask' })).toBeInTheDocument();
   expect(screen.getByText('Aperture Mask')).toBeInTheDocument();
   expect(screen.getByText('Circle, 0% obstruction')).toBeInTheDocument();
@@ -1357,49 +1347,40 @@ it('uses Mainland Simplified Chinese terminology for aperture and optics text', 
 });
 
 it('describes the default simulated image target in plain language', async () => {
-  vi.useFakeTimers();
-  await act(async () => {
-    render(<ApplicationShell workerClient={createMockWorkerClient()} />);
-  });
+  const user = userEvent.setup();
+  render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
-  expect(screen.queryByText(psfCutoffNote)).not.toBeInTheDocument();
+  expect(
+    await screen.findByAltText(
+      'Convolved simulated target: The first six lines of an eye chart, with letters arranged in rows.'
+    )
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/This shows how the selected picture would look/)).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Image Descriptions' }));
+
   expect(
     screen.getByText(
       'This shows how the selected picture would look through the current optical settings. Current target: The first six lines of an eye chart, with letters arranged in rows.'
     )
   ).toBeInTheDocument();
+  expect(screen.queryByText(psfCutoffNote)).not.toBeInTheDocument();
 });
 
 it('updates the simulated image description when the target changes', async () => {
-  vi.useFakeTimers();
-  await act(async () => {
-    render(<ApplicationShell workerClient={createMockWorkerClient()} />);
-  });
+  const user = userEvent.setup();
+  render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText('Target'), {
-      target: { value: 'logmar_chart' }
-    });
+  fireEvent.change(screen.getByLabelText('Target'), {
+    target: { value: 'siemensstar' }
   });
-
-  expect(
-    screen.getByText(
-      'This shows how the selected picture would look through the current optical settings. Current target: The first six lines of an eye chart, with letters arranged in rows.'
-    )
-  ).toBeInTheDocument();
-
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText('Target'), {
-      target: { value: 'siemensstar' }
-    });
-  });
+  await user.click(screen.getByRole('button', { name: 'Image Descriptions' }));
 
   expect(
     screen.getByText(
       'This shows how the selected picture would look through the current optical settings. Current target: A circular pattern of black-and-white spokes, useful for showing defocus and astigmatism.'
     )
   ).toBeInTheDocument();
-  expect(screen.queryByText(psfCutoffNote)).not.toBeInTheDocument();
 });
 
 it('shows zernike textbox values and resets changed values', async () => {
@@ -3045,7 +3026,7 @@ it('renders simulated image loading and error states', async () => {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300);
   });
-  expect(screen.getByAltText('Convolved simulated target')).toBeInTheDocument();
+  expect(screen.getByAltText(/^Convolved simulated target/)).toBeInTheDocument();
 });
 
 it('hides stale chart images while a later image render is pending', async () => {
@@ -3075,7 +3056,7 @@ it('hides stale chart images while a later image render is pending', async () =>
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300);
   });
-  expect(screen.getByAltText('Convolved simulated target')).toBeInTheDocument();
+  expect(screen.getByAltText(/^Convolved simulated target/)).toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText('Target'), {
     target: { value: 'siemensstar' }
@@ -3085,7 +3066,7 @@ it('hides stale chart images while a later image render is pending', async () =>
   });
 
   expect(screen.getByText('Preparing image...')).toBeInTheDocument();
-  expect(screen.queryByAltText('Convolved simulated target')).not.toBeInTheDocument();
+  expect(screen.queryByAltText(/^Convolved simulated target/)).not.toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'Open enlarged Simulated Image image' })
   ).not.toBeInTheDocument();
@@ -3103,7 +3084,7 @@ it('hides stale chart images while a later image render is pending', async () =>
     });
   });
 
-  expect(screen.getByAltText('Convolved simulated target')).toBeInTheDocument();
+  expect(screen.getByAltText(/^Convolved simulated target/)).toBeInTheDocument();
 });
 
 it('opens and closes an enlarged preview from the simulated image', async () => {
@@ -3123,7 +3104,7 @@ it('opens and closes an enlarged preview from the simulated image', async () => 
   expect(preview).toHaveStyle({
     backgroundColor: 'rgb(245, 246, 241)'
   });
-  expect(preview).toContainElement(screen.getAllByAltText('Convolved simulated target')[1]);
+  expect(preview).toContainElement(screen.getAllByAltText(/^Convolved simulated target/)[1]);
   const closeButton = screen.getByRole('button', { name: 'Close enlarged image' });
   expect(closeButton).toHaveClass('MuiButton-contained');
   expect(closeButton).toHaveClass('MuiButton-colorPrimary');
@@ -3191,148 +3172,69 @@ it('does not expose image preview buttons for loading and error placeholders', a
   ).not.toBeInTheDocument();
 });
 
-it('shows PSF and wavefront panels in one image descriptions accordion on large screens', async () => {
+async function enableAdvancedDisplay(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  await user.click(screen.getByRole('button', { name: 'Advanced' }));
+  await user.keyboard('{Escape}');
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+}
+
+it('shows all advanced images side by side on large screens', async () => {
   const user = userEvent.setup();
   setMatchesSm(true);
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
-  expect(screen.getByRole('heading', { name: 'Simulated Image' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'PSF' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Wavefront Map' })).not.toBeInTheDocument();
+  await enableAdvancedDisplay(user);
 
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
-  await user.click(screen.getByRole('button', { name: 'Advanced' }));
-  await user.keyboard('{Escape}');
-
-  const imageDescriptionsButton = screen.getByRole('button', {
-    name: 'Image Descriptions'
-  });
-  expect(within(imageDescriptionsButton).getByText('Image Descriptions')).toHaveClass(
-    'MuiTypography-h6'
-  );
-  expect(imageDescriptionsButton).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getAllByRole('button', { name: 'Image Descriptions' })).toHaveLength(1);
-  expect(screen.queryByRole('button', { name: 'PSF' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Wavefront Map' })).not.toBeInTheDocument();
-  expect(within(imageDescriptionsButton).queryByText('Simulated Image')).not.toBeInTheDocument();
-  expect(within(imageDescriptionsButton).queryByText('PSF')).not.toBeInTheDocument();
-  expect(within(imageDescriptionsButton).queryByText('Wavefront Map')).not.toBeInTheDocument();
-
-  const imageDescriptionsDetails = screen
-    .getByText(psfCutoffNote)
-    .closest('.MuiAccordionDetails-root');
-  expect(imageDescriptionsDetails).not.toBeNull();
-  expect(
-    within(imageDescriptionsDetails as HTMLElement).getByText('Simulated Image')
-  ).toBeInTheDocument();
-  expect(within(imageDescriptionsDetails as HTMLElement).getByText('PSF')).toBeInTheDocument();
-  expect(
-    within(imageDescriptionsDetails as HTMLElement).getByText('Wavefront Map')
-  ).toBeInTheDocument();
-  expect(within(imageDescriptionsDetails as HTMLElement).getByText('Simulated Image')).toHaveStyle({
-    fontSize: '16px'
-  });
-  expect(within(imageDescriptionsDetails as HTMLElement).getByText('PSF')).toHaveStyle({
-    fontSize: '16px'
-  });
-  expect(within(imageDescriptionsDetails as HTMLElement).getByText('Wavefront Map')).toHaveStyle({
-    fontSize: '16px'
-  });
-
-  const psfDescription = screen.getByRole('group', { name: 'PSF description' });
-  expect(within(psfDescription).getByText(psfCutoffNote)).toBeInTheDocument();
-  const simulatedImageDescription = screen.getByRole('group', {
-    name: 'Simulated Image description'
-  });
-  const wavefrontDescription = screen.getByRole('group', {
-    name: 'Wavefront Map description'
-  });
-  const sharedEnlargementHint = within(imageDescriptionsDetails as HTMLElement).getByText(
-    enlargementHint
-  );
-  expect(within(imageDescriptionsDetails as HTMLElement).getAllByText(enlargementHint)).toHaveLength(
-    1
-  );
-  expect(
-    simulatedImageDescription.compareDocumentPosition(sharedEnlargementHint) &
-      Node.DOCUMENT_POSITION_FOLLOWING
-  ).toBeTruthy();
-  expect(
-    psfDescription.compareDocumentPosition(sharedEnlargementHint) &
-      Node.DOCUMENT_POSITION_FOLLOWING
-  ).toBeTruthy();
-  expect(
-    wavefrontDescription.compareDocumentPosition(sharedEnlargementHint) &
-      Node.DOCUMENT_POSITION_FOLLOWING
-  ).toBeTruthy();
-
-  fireEvent.change(screen.getByLabelText('Target'), {
-    target: { value: 'siemensstar' }
-  });
-
-  expect(within(psfDescription).queryByText(psfCutoffNote)).not.toBeInTheDocument();
+  const viewer = within(screen.getByRole('region', { name: 'Simulation Results' }));
+  expect(viewer.queryByRole('tab')).not.toBeInTheDocument();
+  for (const name of ['Simulated Image', 'PSF', 'Wavefront Map']) {
+    expect(viewer.getByRole('heading', { name })).toBeInTheDocument();
+  }
+  expect(viewer.getByText('Legend Unit')).toBeInTheDocument();
+  expect(viewer.getByRole('button', { name: 'Wave' })).toHaveClass('MuiButton-contained');
+  expect(viewer.getByRole('button', { name: 'Micron' })).toBeInTheDocument();
+  expect(viewer.getAllByText('Approx. Strehl: 100.0%')).toHaveLength(1);
 });
 
-it('shows the approximate Strehl ratio above the small-screen advanced simulated image accordion', async () => {
+it('shows the advanced images as tabs on small screens', async () => {
   const user = userEvent.setup();
   setMatchesSm(false);
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
-  expect(screen.queryByText(/Approx\. Strehl Ratio/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+  await enableAdvancedDisplay(user);
 
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
-  await user.click(screen.getByRole('button', { name: 'Advanced' }));
-  await user.keyboard('{Escape}');
+  const viewer = within(screen.getByRole('region', { name: 'Simulation Results' }));
+  expect(viewer.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Simulated Image',
+    'PSF',
+    'Wavefront Map'
+  ]);
+  expect(viewer.queryByText('Legend Unit')).not.toBeInTheDocument();
+  expect(viewer.getAllByText('Approx. Strehl: 100.0%')).toHaveLength(1);
 
-  const simulatedImageCard = screen
-    .getByRole('button', { name: 'Simulated Image' })
-    .closest('.MuiCard-root');
-  expect(simulatedImageCard).not.toBeNull();
-
-  const strehl = within(simulatedImageCard as HTMLElement).getByText(
-    'Approx. Strehl Ratio (excluding seeing): 100.0%'
-  );
-  const simulatedImageSummary = within(simulatedImageCard as HTMLElement).getByRole('button', {
-    name: 'Simulated Image'
-  });
-
-  expect(
-    strehl.compareDocumentPosition(simulatedImageSummary) & Node.DOCUMENT_POSITION_FOLLOWING
-  ).toBeTruthy();
-  expect(within(simulatedImageSummary).queryByText(/Approx\. Strehl Ratio/)).not.toBeInTheDocument();
-  expect(strehl).toBeInTheDocument();
-  expect(screen.getAllByText(/Approx\. Strehl Ratio/)).toHaveLength(1);
+  await user.click(viewer.getByRole('tab', { name: 'Wavefront Map' }));
+  expect(viewer.getByText('Legend Unit')).toBeInTheDocument();
 });
 
-it('shows the approximate Strehl ratio once above the large-screen combined image descriptions accordion', async () => {
+it('includes the PSF cutoff note in the image descriptions only for eye charts', async () => {
   const user = userEvent.setup();
   setMatchesSm(true);
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
+  await enableAdvancedDisplay(user);
 
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
-  await user.click(screen.getByRole('button', { name: 'Advanced' }));
-  await user.keyboard('{Escape}');
+  await user.click(screen.getByRole('button', { name: 'Image Descriptions' }));
+  const psfDescription = within(screen.getByRole('group', { name: 'PSF description' }));
+  expect(psfDescription.getByText(psfCutoffNote)).toBeInTheDocument();
 
-  const advancedResultCard = screen
-    .getByRole('button', {
-      name: 'Image Descriptions'
-    })
-    .closest('.MuiCard-root');
-  expect(advancedResultCard).not.toBeNull();
-
-  const strehl = within(advancedResultCard as HTMLElement).getByText(
-    'Approx. Strehl Ratio (excluding seeing): 100.0%'
-  );
-  const imageDescriptionsSummary = within(advancedResultCard as HTMLElement).getByRole('button', {
-    name: 'Image Descriptions'
+  fireEvent.change(screen.getByLabelText('Target'), {
+    target: { value: 'siemensstar' }
   });
-
-  expect(
-    strehl.compareDocumentPosition(imageDescriptionsSummary) & Node.DOCUMENT_POSITION_FOLLOWING
-  ).toBeTruthy();
-  expect(within(imageDescriptionsSummary).queryByText(/Approx\. Strehl Ratio/)).not.toBeInTheDocument();
-  expect(strehl).toBeInTheDocument();
-  expect(screen.getAllByText(/Approx\. Strehl Ratio/)).toHaveLength(1);
+  expect(psfDescription.queryByText(psfCutoffNote)).not.toBeInTheDocument();
 });
 
 it('shows independent approximate Strehl ratios for each polychromatic wavelength', async () => {
@@ -3361,13 +3263,7 @@ it('shows independent approximate Strehl ratios for each polychromatic wavelengt
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '0.30');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  const advancedResultCard = screen
-    .getByRole('button', {
-      name: 'Image Descriptions'
-    })
-    .closest('.MuiCard-root');
-  expect(advancedResultCard).not.toBeNull();
-  const card = within(advancedResultCard as HTMLElement);
+  const card = within(screen.getByRole('region', { name: 'Simulation Results' }));
 
   expect(card.getByText('550 nm: 67.4%')).toBeInTheDocument();
   expect(card.getByText('656 nm: 20.6%')).toBeInTheDocument();
@@ -3375,7 +3271,7 @@ it('shows independent approximate Strehl ratios for each polychromatic wavelengt
   expect(card.getAllByRole('separator')).toHaveLength(2);
 });
 
-it('wraps small-screen polychromatic approximate Strehl ratios inside the simulated image card', async () => {
+it('wraps small-screen polychromatic approximate Strehl ratios inside the result viewer', async () => {
   const user = userEvent.setup();
   setMatchesSm(false);
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
@@ -3385,17 +3281,12 @@ it('wraps small-screen polychromatic approximate Strehl ratios inside the simula
   await user.keyboard('{Escape}');
   await user.click(screen.getByRole('button', { name: 'Polychromatic' }));
 
-  const simulatedImageCard = screen
-    .getByRole('button', { name: 'Simulated Image' })
-    .closest('.MuiCard-root');
-  expect(simulatedImageCard).not.toBeNull();
-
-  const card = within(simulatedImageCard as HTMLElement);
-  const strehlLabel = card.getByText('Approx. Strehl Ratio (excluding seeing):');
+  const card = within(screen.getByRole('region', { name: 'Simulation Results' }));
+  const strehlLabel = card.getByText('Approx. Strehl:');
   const strehlBlock = strehlLabel.parentElement;
   expect(strehlBlock).not.toBeNull();
 
-  expect(card.getAllByText('Approx. Strehl Ratio (excluding seeing):')).toHaveLength(1);
+  expect(card.getAllByText('Approx. Strehl:')).toHaveLength(1);
   expect(card.getAllByText('550 nm: 100.0%')).toHaveLength(1);
   expect(card.getAllByText('656 nm: 100.0%')).toHaveLength(1);
   expect(card.getAllByText('486 nm: 100.0%')).toHaveLength(1);
@@ -3405,111 +3296,26 @@ it('wraps small-screen polychromatic approximate Strehl ratios inside the simula
 it('does not show the approximate Strehl ratio in basic mode', () => {
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
-  expect(screen.queryByText(/Approx\. Strehl Ratio/)).not.toBeInTheDocument();
-});
-
-it('shows the legend unit selector at the bottom of the wavefront map card in advanced display mode', async () => {
-  const user = userEvent.setup();
-  setMatchesSm(true);
-  render(<ApplicationShell workerClient={createMockWorkerClient()} />);
-
-  expect(screen.queryByText('Legend Unit')).not.toBeInTheDocument();
-
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
-  await user.click(screen.getByRole('button', { name: 'Advanced' }));
-  await user.keyboard('{Escape}');
-
-  expect(screen.getByRole('button', { name: 'Image Descriptions' })).toHaveAttribute(
-    'aria-expanded',
-    'true'
-  );
-  const wavefrontCard = within(screen.getByRole('group', { name: 'Wavefront Map description' }));
-  expect(
-    wavefrontCard.getByText(
-      'The rendered wavefront map for the current Zernike aberration values, plus the atmosphere when short-exposure seeing is used.'
-    )
-  ).toBeInTheDocument();
-  expect(wavefrontCard.getByText('Legend Unit')).toBeInTheDocument();
-  expect(wavefrontCard.getByRole('button', { name: 'Wave' })).toHaveClass('MuiButton-contained');
-  expect(wavefrontCard.getByRole('button', { name: 'Micron' })).toBeInTheDocument();
+  expect(screen.queryByText(/Approx\. Strehl/)).not.toBeInTheDocument();
 });
 
 it.each(['point_source', 'wide_point_source'] as const)(
-  'hides the PSF panel and keeps one image descriptions accordion for %s targets',
+  'hides the PSF image for %s targets',
   async (targetId) => {
     const user = userEvent.setup();
     setMatchesSm(true);
     render(<ApplicationShell workerClient={createMockWorkerClient()} />);
+    await enableAdvancedDisplay(user);
 
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(screen.getByRole('button', { name: 'Advanced' }));
-    await user.keyboard('{Escape}');
     fireEvent.change(screen.getByLabelText('Target'), {
       target: { value: targetId }
     });
 
-    const imageDescriptionsButton = screen.getByRole('button', {
-      name: 'Image Descriptions'
-    });
-    expect(imageDescriptionsButton).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.queryByRole('button', { name: 'PSF' })).not.toBeInTheDocument();
-    expect(within(imageDescriptionsButton).queryByText('Simulated Image')).not.toBeInTheDocument();
-    expect(within(imageDescriptionsButton).queryByText('PSF')).not.toBeInTheDocument();
-    expect(within(imageDescriptionsButton).queryByText('Wavefront Map')).not.toBeInTheDocument();
-
-    const imageDescriptionsDetails = screen
-      .getByRole('group', { name: 'Wavefront Map description' })
-      .closest('.MuiAccordionDetails-root');
-    expect(imageDescriptionsDetails).not.toBeNull();
-    expect(
-      within(imageDescriptionsDetails as HTMLElement).getByText('Simulated Image')
-    ).toBeInTheDocument();
-    expect(
-      within(imageDescriptionsDetails as HTMLElement).queryByText('PSF')
-    ).not.toBeInTheDocument();
-    expect(
-      within(imageDescriptionsDetails as HTMLElement).getByText('Wavefront Map')
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'PSF description' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Simulated Image' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'PSF' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Wavefront Map' })).toBeInTheDocument();
   }
 );
-
-it('keeps advanced result panels in separate cards on extra-small screens', async () => {
-  const user = userEvent.setup();
-  setMatchesSm(false);
-  render(<ApplicationShell workerClient={createMockWorkerClient()} />);
-
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
-  await user.click(screen.getByRole('button', { name: 'Advanced' }));
-  await user.keyboard('{Escape}');
-
-  const simulatedImageCard = screen
-    .getByRole('button', { name: 'Simulated Image' })
-    .closest('.MuiCard-root');
-  const psfCard = screen.getByRole('button', { name: 'PSF' }).closest('.MuiCard-root');
-  const wavefrontCard = screen
-    .getByRole('button', { name: 'Wavefront Map' })
-    .closest('.MuiCard-root');
-
-  expect(psfCard).not.toBe(simulatedImageCard);
-  expect(wavefrontCard).not.toBe(simulatedImageCard);
-  expect(wavefrontCard).not.toBe(psfCard);
-  expect(screen.queryByRole('button', { name: 'Image Descriptions' })).not.toBeInTheDocument();
-  expect(
-    within(screen.getByRole('button', { name: 'Simulated Image' })).getByText('Simulated Image')
-  ).toHaveClass('MuiTypography-h6');
-  expect(within(screen.getByRole('button', { name: 'PSF' })).getByText('PSF')).toHaveClass(
-    'MuiTypography-h6'
-  );
-  expect(
-    within(screen.getByRole('button', { name: 'Wavefront Map' })).getByText('Wavefront Map')
-  ).toHaveClass('MuiTypography-h6');
-  expect(screen.getByRole('button', { name: 'PSF' })).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByRole('button', { name: 'Wavefront Map' })).toHaveAttribute(
-    'aria-expanded',
-    'true'
-  );
-});
 
 interface RegisteredWebMcpTool {
   readonly name: string;

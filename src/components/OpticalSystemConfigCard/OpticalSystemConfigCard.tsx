@@ -3,24 +3,22 @@ import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import Button from '@mui/material/Button';
-import FormControl from '@mui/material/FormControl';
-import NativeSelect from '@mui/material/NativeSelect';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
-import type { ChangeEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   ApertureSettings,
-  SpectralMode,
-  SupportedTargetId
+  SpectralMode
 } from '../../types/domain';
 import type { ApertureMaskResult } from '../../workers/types';
 import type { DisplayMode } from '../SettingsDrawer';
 import { NumberField } from '../NumberField';
-import { targetOptions } from '../lib/simulationConfig';
 import { ApertureMaskModal } from './ApertureMaskModal';
 import { formatApertureSummary } from './apertureMaskRules';
 import { ControlRow } from './ControlRow';
@@ -31,12 +29,10 @@ interface OpticalSystemConfigCardProps {
   readonly displayMode: DisplayMode;
   readonly seeingControls: ReactNode;
   readonly spectralMode: SpectralMode;
-  readonly targetId: SupportedTargetId;
   readonly onApertureChange: (value: number) => void;
   readonly onApertureSettingsChange: (value: ApertureSettings) => void;
   readonly onRenderApertureMask: (value: ApertureSettings) => Promise<ApertureMaskResult>;
   readonly onSpectralModeChange: (value: SpectralMode) => void;
-  readonly onTargetChange: (value: SupportedTargetId) => void;
 }
 
 export function OpticalSystemConfigCard({
@@ -45,23 +41,40 @@ export function OpticalSystemConfigCard({
   displayMode,
   seeingControls,
   spectralMode,
-  targetId,
   onApertureChange,
   onApertureSettingsChange,
   onRenderApertureMask,
-  onSpectralModeChange,
-  onTargetChange
+  onSpectralModeChange
 }: OpticalSystemConfigCardProps) {
   const { t } = useTranslation();
   const apertureHasError = !Number.isFinite(apertureDiameterMm) || apertureDiameterMm < 0.5;
   const accordionId = useId();
   const [isApertureModalOpen, setIsApertureModalOpen] = useState(false);
 
-  function handleTargetChange(event: ChangeEvent<HTMLSelectElement>) {
-    onTargetChange(event.target.value as SupportedTargetId);
-  }
-
   const apertureInputId = `${accordionId}-aperture-diameter`;
+
+  const apertureDiameterControl = (
+    <ControlRow label={t('opticalSystem.apertureDiameter')} htmlFor={apertureInputId}>
+      <NumberField
+        id={apertureInputId}
+        autoComplete="off"
+        label={t('opticalSystem.apertureDiameter')}
+        labelMode="external"
+        min={0.5}
+        error={apertureHasError}
+        value={apertureDiameterMm}
+        onChange={onApertureChange}
+      />
+    </ControlRow>
+  );
+
+  if (displayMode === 'basic') {
+    return (
+      <Card variant="outlined">
+        <CardContent sx={{ '&:last-child': { pb: 2 } }}>{apertureDiameterControl}</CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Accordion
@@ -93,92 +106,61 @@ export function OpticalSystemConfigCard({
       </AccordionSummary>
       <AccordionDetails id={`${accordionId}-content`} sx={{ pt: 0 }}>
         <Stack spacing={2}>
-          <ControlRow label={t('opticalSystem.apertureDiameter')} htmlFor={apertureInputId}>
-            <NumberField
-              id={apertureInputId}
-              autoComplete="off"
-              label={t('opticalSystem.apertureDiameter')}
-              labelMode="external"
-              min={0.5}
-              error={apertureHasError}
-              value={apertureDiameterMm}
-              onChange={onApertureChange}
-            />
-          </ControlRow>
-          <ControlRow label={t('opticalSystem.target')} htmlFor="target-select">
-            <FormControl fullWidth size="small">
-              <NativeSelect
-                value={targetId}
-                onChange={handleTargetChange}
-                inputProps={{
-                  id: 'target-select',
-                  'aria-label': t('opticalSystem.target')
+          {apertureDiameterControl}
+          <Stack spacing={1}>
+            <ControlRow
+              labelContent={
+                <Stack spacing={0.5}>
+                  <Typography variant="subtitle2" component="p">
+                    {t('opticalSystem.apertureMask')}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {formatApertureSummary(apertureSettings, t)}
+                  </Typography>
+                </Stack>
+              }
+            >
+              <Button
+                aria-label={t('opticalSystem.editApertureMask')}
+                fullWidth
+                variant="outlined"
+                onClick={() => {
+                  setIsApertureModalOpen(true);
                 }}
               >
-                {targetOptions.map((target) => (
-                  <option key={target.id} value={target.id}>
-                    {t(`targets.${target.id}.label`)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </FormControl>
-          </ControlRow>
-          {displayMode === 'advanced' ? (
-            <Stack spacing={1}>
-              <ControlRow
-                labelContent={
-                  <Stack spacing={0.5}>
-                    <Typography variant="subtitle2" component="p">
-                      {t('opticalSystem.apertureMask')}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {formatApertureSummary(apertureSettings, t)}
-                    </Typography>
-                  </Stack>
-                }
+                {t('opticalSystem.edit')}
+              </Button>
+            </ControlRow>
+            <ControlRow
+              labelContent={
+                <Typography id="spectral-mode-toggle-label" variant="subtitle2" component="p">
+                  {t('opticalSystem.spectralMode')}
+                </Typography>
+              }
+            >
+              <ToggleButtonGroup
+                aria-labelledby="spectral-mode-toggle-label"
+                color="primary"
+                exclusive
+                fullWidth
+                size="small"
+                value={spectralMode}
+                onChange={(_, nextMode: SpectralMode | undefined) => {
+                  if (nextMode) {
+                    onSpectralModeChange(nextMode);
+                  }
+                }}
               >
-                <Button
-                  aria-label={t('opticalSystem.editApertureMask')}
-                  fullWidth
-                  variant="outlined"
-                  onClick={() => {
-                    setIsApertureModalOpen(true);
-                  }}
-                >
-                  {t('opticalSystem.edit')}
-                </Button>
-              </ControlRow>
-              <ControlRow
-                labelContent={
-                  <Typography id="spectral-mode-toggle-label" variant="subtitle2" component="p">
-                    {t('opticalSystem.spectralMode')}
-                  </Typography>
-                }
-              >
-                <ToggleButtonGroup
-                  aria-labelledby="spectral-mode-toggle-label"
-                  color="primary"
-                  exclusive
-                  fullWidth
-                  size="small"
-                  value={spectralMode}
-                  onChange={(_, nextMode: SpectralMode | undefined) => {
-                    if (nextMode) {
-                      onSpectralModeChange(nextMode);
-                    }
-                  }}
-                >
-                  <ToggleButton aria-label={t('opticalSystem.monochromatic')} value="monochromatic">
-                    {t('opticalSystem.monochromatic')}
-                  </ToggleButton>
-                  <ToggleButton aria-label={t('opticalSystem.polychromatic')} value="polychromatic">
-                    {t('opticalSystem.polychromatic')}
-                  </ToggleButton>
-                </ToggleButtonGroup>
-              </ControlRow>
-              {seeingControls}
-            </Stack>
-          ) : undefined}
+                <ToggleButton aria-label={t('opticalSystem.monochromatic')} value="monochromatic">
+                  {t('opticalSystem.monochromatic')}
+                </ToggleButton>
+                <ToggleButton aria-label={t('opticalSystem.polychromatic')} value="polychromatic">
+                  {t('opticalSystem.polychromatic')}
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </ControlRow>
+            {seeingControls}
+          </Stack>
         </Stack>
       </AccordionDetails>
       <ApertureMaskModal
