@@ -9,6 +9,7 @@ const jsDelivrPrivacyHref = 'https://www.jsdelivr.com/terms/privacy-policy';
 const gitHubPrivacyHref =
   'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement';
 const cloudflarePrivacyHref = 'https://www.cloudflare.com/privacypolicy/';
+const cloudflareAnalyticsHref = 'https://www.cloudflare.com/web-analytics/';
 
 interface PrivacyPolicyDialogProps {
   readonly open: boolean;
@@ -103,6 +104,19 @@ export function PrivacyPolicyDialog({ open, onClose }: PrivacyPolicyDialogProps)
             <PolicyLink
               href={cloudflarePrivacyHref}
               label={t('privacyPolicy.hosting.cloudflareLink')}
+            />
+          </li>
+        </PolicyList>
+      </PolicySection>
+      <PolicySection
+        title={t('privacyPolicy.analytics.title')}
+        body={t('privacyPolicy.analytics.body')}
+      >
+        <PolicyList>
+          <li>
+            <PolicyLink
+              href={cloudflareAnalyticsHref}
+              label={t('privacyPolicy.analytics.cloudflareLink')}
             />
           </li>
         </PolicyList>

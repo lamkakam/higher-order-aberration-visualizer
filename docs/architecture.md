@@ -20,7 +20,7 @@ Input controls keep fast-moving draft text and slider positions local so typing 
 
 ## Privacy Policy and About
 
-The bottom of the Settings drawer opens the [`PrivacyPolicyDialog`](../src/components/SettingsDrawer/PrivacyPolicyDialog.tsx) and [`AboutDialog`](../src/components/SettingsDrawer/AboutDialog.tsx). About reads the version from `package.json` and the license from `LICENSE` at build time. When a third-party CDN, website host, or item stored in the browser changes, update the privacy policy text and its last-updated date in every locale file.
+The bottom of the Settings drawer opens the [`PrivacyPolicyDialog`](../src/components/SettingsDrawer/PrivacyPolicyDialog.tsx) and [`AboutDialog`](../src/components/SettingsDrawer/AboutDialog.tsx). About reads the version from `package.json` and the license from `LICENSE` at build time. When a third-party CDN, website host, analytics service, or item stored in the browser changes, update the privacy policy text and its last-updated date in every locale file.
 
 ## Comparison Mode
 

@@ -57,6 +57,11 @@
       "githubLink": "GitHub privacy statement",
       "cloudflareLink": "Cloudflare privacy policy"
     },
+    "analytics": {
+      "title": "Visitor statistics",
+      "body": "When you visit the Cloudflare Pages version of this website, Cloudflare Web Analytics counts page views and measures how well pages load. Your browser downloads a small script from Cloudflare (static.cloudflareinsights.com) and sends Cloudflare details such as the page address, the website that led you here, your browser, operating system and type of device, your country, and page loading times. As with any connection, Cloudflare can see your IP address. Cloudflare states that this service does not use cookies or other browser storage, and does not identify individual visitors. The settings you enter and the images you create are not included.",
+      "cloudflareLink": "About Cloudflare Web Analytics"
+    },
     "storage": {
       "title": "What is saved in your browser",
       "body": "The app saves your language, your agreement to the Terms of Use, and copies of some app files so that it works smoothly on your next visit. You can remove these at any time by clearing this site's data in your browser settings."

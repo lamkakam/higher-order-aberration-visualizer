@@ -72,7 +72,7 @@ it.each(['Privacy Policy', 'About'])(
   }
 );
 
-it('explains local computation, CDN use, hosting, storage and policy changes', async () => {
+it('explains local computation, CDN use, hosting, analytics, storage and policy changes', async () => {
   const user = userEvent.setup();
   renderDrawer();
   await user.click(screen.getByRole('button', { name: 'Privacy Policy' }));
@@ -84,6 +84,7 @@ it('explains local computation, CDN use, hosting, storage and policy changes', a
   expect(dialog.getByText(/As a result, your IP address .* may log it/)).toBeInTheDocument();
   expect(dialog.getByText(/cdn\.jsdelivr\.net/)).toBeInTheDocument();
   expect(dialog.getByText(/GitHub Pages and Cloudflare Pages/)).toBeInTheDocument();
+  expect(dialog.getByText(/Cloudflare Web Analytics counts page views/)).toBeInTheDocument();
   expect(dialog.getByText(/saves your language/)).toBeInTheDocument();
   expect(dialog.getByText(/subject to change/)).toBeInTheDocument();
 
@@ -93,7 +94,8 @@ it('explains local computation, CDN use, hosting, storage and policy changes', a
       'GitHub privacy statement',
       'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement'
     ],
-    ['Cloudflare privacy policy', 'https://www.cloudflare.com/privacypolicy/']
+    ['Cloudflare privacy policy', 'https://www.cloudflare.com/privacypolicy/'],
+    ['About Cloudflare Web Analytics', 'https://www.cloudflare.com/web-analytics/']
   ]) {
     const link = dialog.getByRole('link', { name });
     expect(link).toHaveAttribute('href', href);
