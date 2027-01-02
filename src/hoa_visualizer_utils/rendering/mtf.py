@@ -26,15 +26,23 @@ def render_mtf(
     simulation: OpticalSimulation,
     *,
     image_format: ImageFormat = "png",
+    reference_aperture_diameter_mm: float | None = None,
 ) -> bytes:
-    """Render X, Y, and azimuthal-average MTF curves."""
+    """Render X, Y, and azimuthal-average MTF curves.
+
+    Spatial frequency is normalized to the Dawes' limit of the simulated
+    aperture, or of ``reference_aperture_diameter_mm`` if it is given.
+    """
 
     plt = _load_pyplot()
     fig, ax = plt.subplots(
         figsize=DEFAULT_FIGURE_SIZE_INCHES,
         constrained_layout=True,
     )
-    dawes_frequency = _dawes_limit_frequency_cycles_per_mm(simulation)
+    dawes_frequency = _dawes_limit_frequency_cycles_per_mm(
+        reference_aperture_diameter_mm or simulation.inputs.entrance_pupil_diameter_mm,
+        simulation.inputs.effective_focal_length_mm,
+    )
     frequency = simulation.mtf.spatial_frequency_cycles_per_mm / dawes_frequency
     ideal_mtf = diffraction_limited_mtf(
         simulation.inputs.effective_focal_length_mm
@@ -71,7 +79,12 @@ def render_mtf(
         marker="None",
         label="Ideal",
     )
-    ax.set_xlabel("Spatial frequency (Dawes limit = 1)")
+    dawes_label = (
+        "Dawes limit"
+        if reference_aperture_diameter_mm is None
+        else f"Dawes limit of {reference_aperture_diameter_mm:g} mm"
+    )
+    ax.set_xlabel(f"Spatial frequency ({dawes_label} = 1)")
     ax.set_ylabel("MTF")
     ax.set_xlim(0, 1.1)
     ax.set_ylim(0, 1.05)
@@ -81,11 +94,10 @@ def render_mtf(
 
 
 def _dawes_limit_frequency_cycles_per_mm(
-    simulation: OpticalSimulation,
+    aperture_diameter_mm: float,
+    effective_focal_length_mm: float,
 ) -> float:
-    dawes_arcsec = 116 / simulation.inputs.entrance_pupil_diameter_mm
+    dawes_arcsec = 116 / aperture_diameter_mm
     dawes_radians = math.radians(dawes_arcsec / 3600)
-    image_plane_separation_mm = (
-        simulation.inputs.effective_focal_length_mm * math.tan(dawes_radians)
-    )
+    image_plane_separation_mm = effective_focal_length_mm * math.tan(dawes_radians)
     return 1 / image_plane_separation_mm

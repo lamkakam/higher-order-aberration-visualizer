@@ -11,7 +11,6 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import i18n, { resolveSupportedLanguage, type SupportedLanguageCode } from '../../i18n';
 import type { WorkerClient } from '../../workers/client';
 import { AppHeader } from '../AppHeader';
-import { OpticalSystemConfigCard, SeeingControls } from '../OpticalSystemConfigCard';
 import {
   SettingsDrawer,
   type DisplayMode,
@@ -23,11 +22,13 @@ import {
 } from '../TermsOfUseModal';
 import { AberrationControlsPanel } from './AberrationControlsPanel';
 import { ApproximateStrehlSummary } from './ApproximateStrehlSummary';
+import { OpticalSystemControlsPanel } from './OpticalSystemControlsPanel';
 import type { ResultLayout } from './ResultViewerCard';
+import { SharedSettingsCard } from './SharedSettingsCard';
 import { SimulatorResults } from './SimulatorResults';
 import { WorkerInitializationMask } from './WorkerInitializationMask';
 import { createAppPath, isDisplayMode, isSupportedLanguageCode } from '../../routing';
-import { useSimulationState } from './hooks/useSimulationState';
+import { type SimulatedSystem, useSimulationState } from './hooks/useSimulationState';
 import { useZernikeWebMcpTools } from './hooks/useZernikeWebMcpTools';
 
 interface ApplicationShellProps {
@@ -53,6 +54,7 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
   const resultLayout: ResultLayout = useMediaQuery(theme.breakpoints.up('sm'))
     ? 'wide'
     : 'compact';
+  const systemConfigLayout = useMediaQuery(theme.breakpoints.up('md')) ? 'columns' : 'tabs';
   const simulation = useSimulationState({ displayMode, workerClient });
   useZernikeWebMcpTools({
     applyZernikeWebMcpUpdate: simulation.applyZernikeWebMcpUpdate,
@@ -62,14 +64,13 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
     simulation.diagnostics.messageKey !== undefined
       ? t(simulation.diagnostics.messageKey, { defaultValue: simulation.diagnostics.message })
       : simulation.diagnostics.message;
-  const shouldWrapPolychromaticStrehl = simulation.isPolychromatic && resultLayout === 'compact';
-  const approximateStrehlContent =
+  const renderStrehlContent = ({ id, state }: SimulatedSystem) =>
     displayMode === 'advanced' ? (
       <ApproximateStrehlSummary
         isPolychromatic={simulation.isPolychromatic}
-        shouldWrapPolychromaticStrehl={shouldWrapPolychromaticStrehl}
+        showLabel={id === 'A'}
         simulationWavelengths={simulation.simulationWavelengths}
-        zernikeCoefficientsByWavelength={simulation.zernikeCoefficientsByWavelength}
+        zernikeCoefficientsByWavelength={state.zernikeCoefficientsByWavelength}
       />
     ) : undefined;
 
@@ -142,13 +143,11 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
             }}
           >
             <SimulatorResults
-              approximateStrehlContent={approximateStrehlContent}
               diagnosticsMessage={diagnosticsMessage}
               displayMode={displayMode}
-              error={simulation.error}
-              isImageLoading={simulation.isImageLoading}
               layout={resultLayout}
-              result={simulation.result}
+              systems={simulation.systems}
+              renderStrehlContent={renderStrehlContent}
               targetId={simulation.targetId}
               advancedDiagnosticImage={simulation.advancedDiagnosticImage}
               wavefrontLegendUnit={simulation.wavefrontLegendUnit}
@@ -156,40 +155,26 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
               onWavefrontLegendUnitChange={simulation.setWavefrontLegendUnit}
             />
             <Stack spacing={3} sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
-              <OpticalSystemConfigCard
-                apertureDiameterMm={simulation.apertureDiameterMm}
-                apertureSettings={simulation.apertureSettings}
+              <SharedSettingsCard
                 displayMode={displayMode}
-                seeingControls={
-                  <SeeingControls
-                    apertureDiameterMm={simulation.apertureDiameterMm}
-                    fwhmSeeingArcsec={simulation.fwhmSeeingArcsec}
-                    seeingExposure={simulation.seeingExposure}
-                    selectedDisplayWavelengthNm={
-                      simulation.isPolychromatic ? simulation.selectedWavelength : 550
-                    }
-                    onFwhmSeeingArcsecChange={simulation.setFwhmSeeingArcsec}
-                    onNewSnapshot={simulation.requestNewSeeingSnapshot}
-                    onSeeingExposureChange={simulation.setSeeingExposure}
-                  />
-                }
+                isComparing={simulation.isComparing}
                 spectralMode={simulation.spectralMode}
-                onApertureChange={simulation.setApertureDiameterMm}
-                onApertureSettingsChange={simulation.setApertureSettings}
-                onRenderApertureMask={simulation.renderApertureMask}
+                onCopySystem={simulation.copySystemAToB}
+                onIsComparingChange={simulation.setIsComparing}
                 onSpectralModeChange={simulation.updateSpectralMode}
+              />
+              <OpticalSystemControlsPanel
+                diagnosticWavelengthNm={simulation.diagnosticWavelengthNm}
+                displayMode={displayMode}
+                layout={systemConfigLayout}
+                systems={simulation.systems}
+                onRenderApertureMask={simulation.renderApertureMask}
               />
               <AberrationControlsPanel
                 isPolychromatic={simulation.isPolychromatic}
                 selectedWavelength={simulation.selectedWavelength}
-                syncWavelengthCoefficients={simulation.syncWavelengthCoefficients}
-                zernikeCoefficients={simulation.zernikeCoefficients}
-                zernikeCoefficientsByWavelength={simulation.zernikeCoefficientsByWavelength}
-                onResetAllWavelengths={simulation.resetAllZernikeCoefficientsByWavelength}
-                onResetZernikeCoefficients={simulation.resetZernikeCoefficients}
+                systems={simulation.systems}
                 onSelectedWavelengthChange={simulation.setSelectedWavelength}
-                onSyncWavelengthCoefficientsChange={simulation.setSyncWavelengthCoefficients}
-                onZernikeCoefficientChange={simulation.updateZernikeCoefficient}
               />
             </Stack>
           </Box>

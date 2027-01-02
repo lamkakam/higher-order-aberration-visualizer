@@ -73,6 +73,17 @@
     "mtfDescription": "当前光学系统的调制传递函数。x 轴表示相对于道威斯极限(Dawes' Limit)的空间频率。虚线表示具有相同口径、无中心遮挡的理想光学系统的 MTF 曲线。",
     "mtfAlt": "渲染出的调制传递函数图"
   },
+  "comparison": {
+    "toggle": "比较两个系统",
+    "copy": "将 A 复制到 B",
+    "sharedSettings": "共用设置",
+    "systems": "光学系统",
+    "system": "系统 {{system}}",
+    "label": "系统 {{system}}：{{label}}",
+    "wavefrontNote": "两个系统使用相同的色阶。",
+    "mtfNote": "为方便比较，两个系统使用相同的 x 轴，并以较大口径的道威斯极限进行归一化。",
+    "pointSourceNote": "为方便比较，两个系统使用相同的视场，并由较小的口径决定。"
+  },
   "opticalSystem": {
     "title": "光学系统配置",
     "apertureDiameter": "口径 (mm)",
@@ -91,6 +102,11 @@
     "monochromatic": "单色",
     "polychromatic": "多色",
     "polychromaticWavelength": "波长",
+    "wavelengthTab": {
+      "486": "486 nm（蓝）",
+      "550": "550 nm（绿）",
+      "656": "656 nm（红）"
+    },
     "legendUnit": "图例单位",
     "wave": "波长",
     "micron": "微米"

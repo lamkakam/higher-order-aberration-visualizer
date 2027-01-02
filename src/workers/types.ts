@@ -3,6 +3,7 @@ import type {
   SeeingExposure,
   SpectralMode,
   SupportedTargetId,
+  SystemId,
   WavefrontLegendUnit,
   ZernikeCoefficientKey
 } from '../types/domain';
@@ -28,6 +29,10 @@ export interface WorkerDiagnostics {
 }
 
 export interface ConvolvedImageInput {
+  /** Defaults to 'A'. The worker keeps the latest simulation of each system for comparison. */
+  systemId?: SystemId;
+  /** Aperture that sets the field of view of point sources. Defaults to apertureDiameterMm. */
+  samplingApertureDiameterMm?: number;
   apertureSettings: ApertureSettings;
   apertureDiameterMm: number;
   diagnosticWavelengthNm: number;
@@ -53,6 +58,11 @@ export interface ConvolvedImageResult {
   diagnostics: WorkerDiagnostics;
 }
 
+export type ComparisonDiagnosticsResult = Record<
+  SystemId,
+  Pick<ConvolvedImageResult, 'wavefrontImageUrl' | 'mtfImageUrl'>
+>;
+
 export interface ApertureMaskResult {
   imageUrl: string;
   diagnostics: WorkerDiagnostics;
@@ -62,5 +72,7 @@ export interface OpticsWorkerApi {
   initialize(): Promise<WorkerDiagnostics>;
   getStatus(): Promise<WorkerDiagnostics>;
   computeConvolvedImage(input: ConvolvedImageInput): Promise<ConvolvedImageResult>;
+  /** Renders the latest simulations of both systems on shared scales. */
+  renderComparisonDiagnostics(): Promise<ComparisonDiagnosticsResult>;
   renderApertureMask(input: ApertureSettings): Promise<ApertureMaskResult>;
 }

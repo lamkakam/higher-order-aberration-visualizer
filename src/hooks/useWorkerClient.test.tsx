@@ -25,6 +25,10 @@ function createTestWorkerClient(
         }
       };
     },
+    async renderComparisonDiagnostics() {
+      const images = { wavefrontImageUrl: '', mtfImageUrl: '' };
+      return { A: images, B: images };
+    },
     async renderApertureMask() {
       return {
         imageUrl: 'data:image/png;base64,YXBlcnR1cmU=',

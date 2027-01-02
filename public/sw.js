@@ -1,4 +1,4 @@
-const CACHE_VERSION = '0.3.2';
+const CACHE_VERSION = '0.3.3';
 const CACHE_NAME = `hoa-visualizer-public-assets-${CACHE_VERSION}`;
 const scopePathname = new URL(self.registration.scope).pathname;
 const BASE_PATH = scopePathname.endsWith('/')

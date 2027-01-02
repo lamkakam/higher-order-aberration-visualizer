@@ -693,4 +693,74 @@ describe('optics worker', () => {
       expect.any(Object)
     );
   });
+
+  it('samples with the aperture diameter unless a shared one is given', async () => {
+    const { expose } = await import('comlink');
+    await import('../optics.worker');
+
+    const api = vi.mocked(expose).mock.calls[0][0];
+    const input = {
+      apertureSettings: defaultApertureSettings,
+      apertureDiameterMm: 6,
+      showScaleBar: false,
+      spectralMode: 'monochromatic',
+      targetId: 'point_source',
+      wavefrontLegendUnit: 'wave',
+      ...defaultMonochromaticChannels
+    };
+    for (const [nextInput, expectedDiameterMm] of [
+      [input, 6],
+      [{ ...input, samplingApertureDiameterMm: 3 }, 3]
+    ] as const) {
+      runPythonAsync.mockClear();
+      await api.computeConvolvedImage(nextInput);
+
+      expect(runPythonAsync).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'sampling_aperture_diameter_mm=float(sampling_aperture_diameter_mm)'
+        ),
+        { globals: expect.objectContaining({ sampling_aperture_diameter_mm: expectedDiameterMm }) }
+      );
+    }
+  });
+
+  it('renders the diagnostics of both compared systems on shared scales', async () => {
+    const { expose } = await import('comlink');
+    await import('../optics.worker');
+
+    const api = vi.mocked(expose).mock.calls[0][0];
+    const input = {
+      apertureSettings: defaultApertureSettings,
+      showScaleBar: false,
+      spectralMode: 'monochromatic',
+      targetId: 'siemensstar',
+      wavefrontLegendUnit: 'wave',
+      ...defaultMonochromaticChannels
+    };
+
+    await api.computeConvolvedImage({ ...input, apertureDiameterMm: 3 });
+    await expect(api.renderComparisonDiagnostics()).rejects.toThrow(
+      'Both systems must be simulated'
+    );
+
+    await api.computeConvolvedImage({ ...input, apertureDiameterMm: 6, systemId: 'B' });
+    runPythonAsync.mockClear();
+    const imageUrl = `data:image/png;base64,${btoa('pyng-bytes')}`;
+    await expect(api.renderComparisonDiagnostics()).resolves.toEqual({
+      A: { wavefrontImageUrl: imageUrl, mtfImageUrl: imageUrl },
+      B: { wavefrontImageUrl: imageUrl, mtfImageUrl: imageUrl }
+    });
+
+    expect(runPythonAsync).toHaveBeenCalledWith(
+      expect.stringContaining('shared_wavefront_range_nm(simulations.values())'),
+      {
+        globals: expect.objectContaining({
+          system_globals: {
+            A: expect.objectContaining({ aperture_diameter_mm: 3 }),
+            B: expect.objectContaining({ aperture_diameter_mm: 6 })
+          }
+        })
+      }
+    );
+  });
 });

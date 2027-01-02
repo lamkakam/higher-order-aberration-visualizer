@@ -15,6 +15,7 @@ This simulator is provided for educational and informational use only. It is **n
 - Currently three languages are supported: English, Traditional Chinese and Simplified Chinese.
 - Use Basic mode for a simplified workflow or Advanced mode for more optical controls.
 - Compare simulated target images, point spread functions, and wavefront maps.
+- Compare two optical systems side by side on the same target and spectral mode, in Basic or Advanced mode.
 - Explore monochromatic and polychromatic simulations.
 - Configure aperture masks with a circular, square, or regular hexagonal pupil, central obstruction, spider vanes, and Gaussian apodization.
 
@@ -35,6 +36,12 @@ This simulator is provided for educational and informational use only. It is **n
 6. Set Zernike aberration coefficients. For polychromatic mode, you may set Zernike coefficients separately for each wavelength with **Sync wavelengths** off. If you would like to have some of the coefficients applied to all wavelengths, switch on **Sync wavelengths**.
 7. Review the simulated image, point spread function (PSF) and wavefront map.
 
+
+## Comparing Two Systems
+
+1. Switch on **Compare two systems** below the simulation results. System B starts as a copy of system A.
+2. Change the optical system config or the Zernike aberration coefficients of either system. The target and spectral mode apply to both.
+3. Click **Copy A to B** to make the two systems match again.
 
 ## Development Setup
 

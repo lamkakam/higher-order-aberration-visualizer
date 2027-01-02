@@ -11,6 +11,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SupportedTargetId } from '../../types/domain';
 import { ImageResultPreview, type ImageResultPreviewProps } from '../ImageResultPreview';
+import { ComparedResultPanels, type ComparedResult } from './ComparedResultPanels';
 import { ImageDescriptionsDialog } from './ImageDescriptionsDialog';
 import { TargetSelect } from './TargetSelect';
 
@@ -27,6 +28,8 @@ interface ResultViewerCardProps {
   readonly panels: readonly ResultPanel[];
   readonly layout: ResultLayout;
   readonly strehlContent: ReactNode;
+  /** Result of system B, shown next to the other props' result of system A. */
+  readonly comparison?: ComparedResult;
   readonly targetId: SupportedTargetId;
   readonly onTargetChange: (targetId: SupportedTargetId) => void;
 }
@@ -35,6 +38,7 @@ export function ResultViewerCard({
   panels,
   layout,
   strehlContent,
+  comparison,
   targetId,
   onTargetChange
 }: ResultViewerCardProps) {
@@ -42,7 +46,7 @@ export function ResultViewerCard({
   const [descriptionsOpen, setDescriptionsOpen] = useState(false);
   const [selectedPanelId, setSelectedPanelId] = useState(panels[0].id);
   const id = useId();
-  const showTabs = layout === 'compact' && panels.length > 1;
+  const showTabs = (layout === 'compact' || comparison !== undefined) && panels.length > 1;
   const selectedPanel = panels.find((panel) => panel.id === selectedPanelId) ?? panels[0];
 
   return (
@@ -75,7 +79,7 @@ export function ResultViewerCard({
             }}
           >
             <TargetSelect targetId={targetId} onTargetChange={onTargetChange} />
-            {layout === 'wide' ? strehlContent : undefined}
+            {layout === 'wide' && !comparison ? strehlContent : undefined}
           </Box>
           <IconButton
             aria-label={t('results.imageDescriptions')}
@@ -109,7 +113,7 @@ export function ResultViewerCard({
             ))}
           </Tabs>
         ) : undefined}
-        {layout === 'wide' && panels.length > 1 ? (
+        {layout === 'wide' && panels.length > 1 && !comparison ? (
           <Box
             sx={{
               display: 'grid',
@@ -139,11 +143,18 @@ export function ResultViewerCard({
                 }
               : {})}
           >
-            <ImageResultPreview {...selectedPanel} />
+            {comparison ? (
+              <ComparedResultPanels
+                panelId={selectedPanel.id}
+                results={{ A: { panels, strehlContent }, B: comparison }}
+              />
+            ) : (
+              <ImageResultPreview {...selectedPanel} />
+            )}
             {selectedPanel.bottomContent}
           </Stack>
         )}
-        {layout === 'compact' ? strehlContent : undefined}
+        {layout === 'compact' && !comparison ? strehlContent : undefined}
       </CardContent>
       <ImageDescriptionsDialog
         open={descriptionsOpen}

@@ -15,7 +15,10 @@ from hoa_visualizer_utils.rendering.aperture_mask import render_aperture_mask
 from hoa_visualizer_utils.rendering.mtf import render_mtf
 from hoa_visualizer_utils.rendering.psf import render_psf
 from hoa_visualizer_utils.rendering.scale_bar import _scale_bar_spec, add_scale_bar
-from hoa_visualizer_utils.rendering.wavefront import render_wavefront
+from hoa_visualizer_utils.rendering.wavefront import (
+    render_wavefront,
+    shared_wavefront_range_nm,
+)
 from hoa_visualizer_utils.utils.figures import _load_pyplot
 from hoa_visualizer_utils.simulation.compute import (
     DEFAULT_EFFECTIVE_FOCAL_LENGTH_MM,
@@ -2500,3 +2503,114 @@ def _dark_run_length(mask: np.ndarray) -> int:
 def _component_count(mask: np.ndarray) -> int:
     labels, count = ndimage.label(mask)
     return sum((labels == component).sum() > 5 for component in range(1, count + 1))
+
+
+@pytest.mark.parametrize("target_id", ["point_source", "wide_point_source"])
+def test_point_source_sampling_can_follow_another_aperture(target_id: str) -> None:
+    reference = compute_simulation(3, {}, target_id, pupil_samples=32, image_samples=64)
+    simulation = compute_simulation(
+        6,
+        {},
+        target_id,
+        pupil_samples=32,
+        image_samples=64,
+        sampling_aperture_diameter_mm=3,
+    )
+
+    assert simulation.sampling.image_dx_arcmin == pytest.approx(
+        reference.sampling.image_dx_arcmin
+    )
+    assert simulation.inputs.entrance_pupil_diameter_mm == 6
+
+
+@pytest.mark.parametrize("sampling_aperture_diameter_mm", [0, -1, math.nan, math.inf])
+def test_compute_simulation_rejects_invalid_sampling_aperture(
+    sampling_aperture_diameter_mm: float,
+) -> None:
+    with pytest.raises(ValueError, match="sampling_aperture_diameter_mm"):
+        compute_simulation(
+            6,
+            {},
+            "point_source",
+            pupil_samples=32,
+            image_samples=64,
+            sampling_aperture_diameter_mm=sampling_aperture_diameter_mm,
+        )
+
+
+def test_shared_wavefront_range_covers_every_pupil() -> None:
+    weak, strong = [
+        compute_simulation(
+            10,
+            {(4, 0): coefficient},
+            "tiltedsquare",
+            pupil_samples=32,
+            image_samples=64,
+        )
+        for coefficient in (0.1, -0.3)
+    ]
+
+    range_nm = shared_wavefront_range_nm([weak, strong])
+
+    pupil_values = np.concatenate(
+        [simulation.wavefront_nm[simulation.pupil_mask] for simulation in (weak, strong)]
+    )
+    assert range_nm == pytest.approx((pupil_values.min(), pupil_values.max()))
+
+
+@pytest.mark.parametrize(("unit", "nm_per_unit"), [("wave", 550), ("micron", 1000)])
+def test_wavefront_renderer_can_use_a_shared_color_range(
+    monkeypatch: pytest.MonkeyPatch,
+    unit: str,
+    nm_per_unit: float,
+) -> None:
+    simulation = compute_simulation(
+        10, {(4, 0): 0.2}, "tiltedsquare", pupil_samples=32, image_samples=64
+    )
+    rendered_figures = []
+    monkeypatch.setattr(
+        "hoa_visualizer_utils.rendering.wavefront._figure_to_bytes",
+        lambda fig, image_format: rendered_figures.append(fig) or b"rendered",
+    )
+
+    render_wavefront(simulation, unit=unit, range_nm=(-1100, 2200))
+
+    fig = rendered_figures[0]
+    try:
+        assert fig.axes[0].images[0].get_clim() == pytest.approx(
+            (-1100 / nm_per_unit, 2200 / nm_per_unit)
+        )
+    finally:
+        _load_pyplot().close(fig)
+
+
+def test_mtf_renderer_can_use_a_shared_dawes_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    simulation = compute_simulation(
+        5, {}, "tiltedsquare", pupil_samples=32, image_samples=64
+    )
+    rendered_figures = []
+    monkeypatch.setattr(
+        "hoa_visualizer_utils.rendering.mtf._figure_to_bytes",
+        lambda fig, image_format: rendered_figures.append(fig) or b"rendered",
+    )
+
+    render_mtf(simulation)
+    render_mtf(simulation, reference_aperture_diameter_mm=10)
+
+    own_scale, shared_scale = rendered_figures
+    try:
+        assert shared_scale.axes[0].lines[0].get_xdata() == pytest.approx(
+            own_scale.axes[0].lines[0].get_xdata() / 2, rel=1e-6
+        )
+        assert shared_scale.axes[0].lines[3].get_ydata() == pytest.approx(
+            own_scale.axes[0].lines[3].get_ydata()
+        )
+        assert (
+            shared_scale.axes[0].get_xlabel()
+            == "Spatial frequency (Dawes limit of 10 mm = 1)"
+        )
+    finally:
+        for fig in rendered_figures:
+            _load_pyplot().close(fig)

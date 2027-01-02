@@ -371,3 +371,95 @@ test('keeps the result viewer compact and sticky in advanced mode on small scree
     expect(height).toBeLessThanOrEqual(385);
   }
 });
+
+async function startComparison(page: Page) {
+  await page.getByRole('switch', { name: 'Compare two systems' }).click();
+
+  for (const systemId of ['A', 'B']) {
+    await expect(
+      page.getByRole('button', {
+        name: `Open enlarged System ${systemId}: Simulated Image image`
+      })
+    ).toBeVisible({ timeout: 60_000 });
+  }
+}
+
+test('compares two systems side by side in advanced mode on desktop', async ({ page }) => {
+  await openAppAndAcceptTerms(page);
+  await enableAdvancedMode(page);
+  await waitForPrimaryImageReady(page);
+  await startComparison(page);
+
+  const simulatedImageB = page
+    .getByRole('button', { name: 'Open enlarged System B: Simulated Image image' })
+    .getByRole('img');
+  const previousSrc = (await simulatedImageB.getAttribute('src')) ?? '';
+  const systemB = page.getByRole('group', { name: 'System B', exact: true });
+  await systemB.getByLabel('Aperture Diameter (mm)').fill('3');
+  await systemB.getByLabel('Aperture Diameter (mm)').blur();
+  // The previous images stay visible until the debounced simulation starts.
+  await expect(simulatedImageB).not.toHaveAttribute('src', previousSrc, { timeout: 60_000 });
+  await getResultViewer(page).getByRole('tab', { name: 'Wavefront Map' }).click();
+
+  const images = ['A', 'B'].map((systemId) =>
+    page.getByRole('img', { name: `System ${systemId}: Rendered wavefront map` })
+  );
+  for (const image of images) {
+    await expect(image).toBeVisible({ timeout: 60_000 });
+  }
+  const boxes = await Promise.all(images.map((image) => image.boundingBox()));
+  expect(boxes[0]?.y).toBe(boxes[1]?.y);
+  expect(boxes[0]?.x).toBeLessThan(boxes[1]?.x ?? 0);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('compares two systems without horizontal overflow on small screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAppAndAcceptTerms(page);
+  await waitForPrimaryImageReady(page);
+  await startComparison(page);
+
+  await page.getByRole('tab', { name: 'System B' }).click();
+  await expect(page.getByLabel('Aperture Diameter (mm)')).toHaveCount(1);
+  await expect(page.getByText('Z(3,-1)', { exact: true })).toHaveCount(1);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('fits the compared Strehl chips on one row and the wavelength tabs on small screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAppAndAcceptTerms(page);
+  await enableAdvancedMode(page);
+  await waitForPrimaryImageReady(page);
+  await startComparison(page);
+  await page.getByRole('button', { name: 'Polychromatic' }).click();
+
+  const viewer = getResultViewer(page);
+  const groups = viewer.getByRole('group', { name: 'Approx. Strehl:' });
+  await expect(groups).toHaveCount(2);
+  await expect(viewer.getByText('Approx. Strehl:')).toHaveCount(1);
+
+  for (const width of [320, 360, 390, 599, 700]) {
+    await page.setViewportSize({ width, height: 844 });
+    const layouts = await groups.evaluateAll((elements) =>
+      elements.map((element) => ({
+        right: element.getBoundingClientRect().right,
+        chips: Array.from(element.querySelectorAll('.MuiChip-root'), (chip) => {
+          const { top, right } = chip.getBoundingClientRect();
+          return { top, right };
+        })
+      }))
+    );
+    const chips = layouts.flatMap((layout) => layout.chips);
+
+    expect(chips).toHaveLength(6);
+    for (const { top } of chips) {
+      expect(Math.abs(top - chips[0].top)).toBeLessThanOrEqual(1);
+    }
+    for (const layout of layouts) {
+      expect(layout.chips[2].right).toBeLessThanOrEqual(layout.right + 0.5);
+    }
+    const blueTab = await page.getByRole('tab', { name: '486 nm (Blue)' }).boundingBox();
+    expect((blueTab?.x ?? width) + (blueTab?.width ?? 0)).toBeLessThanOrEqual(width - 16);
+  }
+  await expectNoHorizontalOverflow(page);
+});

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Iterable, Literal
 
 import numpy as np
 from matplotlib.ticker import ScalarFormatter
@@ -16,30 +16,49 @@ from hoa_visualizer_utils.utils.figures import (
 )
 
 
+def shared_wavefront_range_nm(
+    simulations: Iterable[OpticalSimulation],
+) -> tuple[float, float]:
+    """Return the OPD range that covers the pupils of all simulations."""
+
+    pupil_values = np.concatenate(
+        [simulation.wavefront_nm[simulation.pupil_mask] for simulation in simulations]
+    )
+    return float(pupil_values.min()), float(pupil_values.max())
+
+
 def render_wavefront(
     simulation: OpticalSimulation,
     *,
     image_format: ImageFormat = "png",
     unit: Literal["wave", "micron"] = "wave",
+    range_nm: tuple[float, float] | None = None,
 ) -> bytes:
-    """Render the wavefront OPD map."""
+    """Render the wavefront OPD map, colored over ``range_nm`` if it is given."""
 
     plt = _load_pyplot()
     if unit == "wave":
-        wavefront = simulation.wavefront_nm / simulation.sampling.wavelength_nm
+        nm_per_unit = simulation.sampling.wavelength_nm
         label = "waves"
     elif unit == "micron":
-        wavefront = simulation.wavefront_nm / 1000
+        nm_per_unit = 1000
         label = "microns"
     else:
         raise ValueError(f"Unsupported wavefront unit: {unit}")
 
-    masked_wavefront = np.where(simulation.pupil_mask, wavefront, np.nan)
+    masked_wavefront = np.where(
+        simulation.pupil_mask,
+        simulation.wavefront_nm / nm_per_unit,
+        np.nan,
+    )
+    vmin, vmax = (
+        (None, None) if range_nm is None else (value / nm_per_unit for value in range_nm)
+    )
     fig, ax = plt.subplots(
         figsize=DEFAULT_FIGURE_SIZE_INCHES,
         constrained_layout=True,
     )
-    image = ax.imshow(masked_wavefront, cmap="viridis")
+    image = ax.imshow(masked_wavefront, cmap="viridis", vmin=vmin, vmax=vmax)
     ax.set_axis_off()
     fig.colorbar(
         image,

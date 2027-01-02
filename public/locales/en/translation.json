@@ -73,6 +73,17 @@
     "mtfDescription": "The modulation transfer function for the current optical system. The x-axis represents spatial frequency normalized to the Dawes' limit of the optical system. The dashed line shows the MTF curve for an ideal, unobstructed optical system with the same aperture.",
     "mtfAlt": "Rendered modulation transfer function plot"
   },
+  "comparison": {
+    "toggle": "Compare two systems",
+    "copy": "Copy A to B",
+    "sharedSettings": "Shared settings",
+    "systems": "Optical systems",
+    "system": "System {{system}}",
+    "label": "System {{system}}: {{label}}",
+    "wavefrontNote": "Both systems share one color scale.",
+    "mtfNote": "For comparison, both systems share one x-axis, normalized to the Dawes' limit of the larger aperture.",
+    "pointSourceNote": "For comparison, both systems share the same field of view, set by the smaller aperture."
+  },
   "opticalSystem": {
     "title": "Optical System Config",
     "apertureDiameter": "Aperture Diameter (mm)",
@@ -91,6 +102,11 @@
     "monochromatic": "Monochromatic",
     "polychromatic": "Polychromatic",
     "polychromaticWavelength": "Wavelengths",
+    "wavelengthTab": {
+      "486": "486 nm (Blue)",
+      "550": "550 nm (Green)",
+      "656": "656 nm (Red)"
+    },
     "legendUnit": "Legend Unit",
     "wave": "Wave",
     "micron": "Micron"

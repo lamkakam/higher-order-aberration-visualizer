@@ -6,6 +6,15 @@ import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+export interface EnlargedImageGroup {
+  readonly title: string;
+  readonly images: readonly {
+    readonly altText: string;
+    readonly caption: string;
+    readonly imageUrl: string;
+  }[];
+}
+
 export interface ImageResultPreviewProps {
   readonly imageUrl: string | undefined;
   readonly statusText: string;
@@ -13,16 +22,20 @@ export interface ImageResultPreviewProps {
   readonly error: string | undefined;
   readonly title: string;
   readonly altText: string;
+  /** Images to enlarge together in place of this image alone. */
+  readonly enlargedGroup?: EnlargedImageGroup;
 }
 
 interface PreviewableImageProps {
   readonly imageUrl: string;
   readonly title: string;
   readonly altText: string;
+  readonly enlargedGroup?: EnlargedImageGroup;
 }
 
-function PreviewableImage({ imageUrl, title, altText }: PreviewableImageProps) {
+function PreviewableImage({ imageUrl, title, altText, enlargedGroup }: PreviewableImageProps) {
   const { t } = useTranslation();
+  const enlargedDialogLabel = t('results.enlargedDialog', { title: enlargedGroup?.title ?? title });
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   return (
@@ -76,11 +89,11 @@ function PreviewableImage({ imageUrl, title, altText }: PreviewableImageProps) {
         onClose={() => {
           setIsPreviewOpen(false);
         }}
-        aria-label={t('results.enlargedDialog', { title })}
+        aria-label={enlargedDialogLabel}
       >
         <Box
           role="dialog"
-          aria-label={t('results.enlargedDialog', { title })}
+          aria-label={enlargedDialogLabel}
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setIsPreviewOpen(false);
@@ -96,18 +109,57 @@ function PreviewableImage({ imageUrl, title, altText }: PreviewableImageProps) {
             position: 'fixed'
           }}
         >
-          <Box
-            component="img"
-            src={imageUrl}
-            alt={altText}
-            sx={{
-              height: 'auto',
-              maxHeight: 'calc(100vh - 2rem)',
-              maxWidth: 'calc(100vw - 2rem)',
-              objectFit: 'contain',
-              width: 'auto'
-            }}
-          />
+          {enlargedGroup ? (
+            <Box
+              sx={{
+                display: 'flex',
+                gap: 2,
+                height: '100%',
+                pt: 6,
+                width: '100%',
+                '@media (orientation: portrait)': { flexDirection: 'column' }
+              }}
+            >
+              {enlargedGroup.images.map((image) => (
+                <Box
+                  key={image.caption}
+                  component="figure"
+                  sx={{
+                    display: 'flex',
+                    flex: '1 1 0',
+                    flexDirection: 'column',
+                    gap: 1,
+                    m: 0,
+                    minHeight: 0,
+                    minWidth: 0
+                  }}
+                >
+                  <Typography component="figcaption" color="text.primary" align="center">
+                    {image.caption}
+                  </Typography>
+                  <Box
+                    component="img"
+                    src={image.imageUrl}
+                    alt={image.altText}
+                    sx={{ flex: '1 1 0', minHeight: 0, objectFit: 'contain', width: '100%' }}
+                  />
+                </Box>
+              ))}
+            </Box>
+          ) : (
+            <Box
+              component="img"
+              src={imageUrl}
+              alt={altText}
+              sx={{
+                height: 'auto',
+                maxHeight: 'calc(100vh - 2rem)',
+                maxWidth: 'calc(100vw - 2rem)',
+                objectFit: 'contain',
+                width: 'auto'
+              }}
+            />
+          )}
           <Button
             aria-label={t('results.closeEnlarged')}
             variant="contained"
@@ -128,11 +180,11 @@ function PreviewableImage({ imageUrl, title, altText }: PreviewableImageProps) {
   );
 }
 
-function getPreviewImageUrl(
-  imageUrl: string | undefined,
-  error: string | undefined,
-  isLoading: boolean
-) {
+export function getPreviewImageUrl({
+  imageUrl,
+  error,
+  isLoading
+}: Pick<ImageResultPreviewProps, 'imageUrl' | 'error' | 'isLoading'>) {
   return imageUrl && !error && !isLoading ? imageUrl : undefined;
 }
 
@@ -142,10 +194,11 @@ export function ImageResultPreview({
   isLoading,
   error,
   title,
-  altText
+  altText,
+  enlargedGroup
 }: ImageResultPreviewProps) {
   const { t } = useTranslation();
-  const previewImageUrl = getPreviewImageUrl(imageUrl, error, isLoading);
+  const previewImageUrl = getPreviewImageUrl({ imageUrl, error, isLoading });
 
   return (
     <Box
@@ -163,7 +216,12 @@ export function ImageResultPreview({
       }}
     >
       {previewImageUrl ? (
-        <PreviewableImage imageUrl={previewImageUrl} title={title} altText={altText} />
+        <PreviewableImage
+          imageUrl={previewImageUrl}
+          title={title}
+          altText={altText}
+          enlargedGroup={enlargedGroup}
+        />
       ) : (
         <Typography color={error ? 'error' : 'text.secondary'}>
           {error ?? (isLoading ? t('status.preparingImage') : statusText)}

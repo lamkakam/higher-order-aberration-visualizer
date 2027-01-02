@@ -52,12 +52,17 @@ def compute_simulation(
     fwhm_seeing_arcsec: float = 0,
     seeing_exposure: str = "long",
     seeing_seed: int = 0,
+    sampling_aperture_diameter_mm: float | None = None,
 ) -> OpticalSimulation:
     """Compute target, PSF, convolved image, and wavefront data.
 
     ``fwhm_seeing_arcsec`` is the long-exposure seeing FWHM at 550 nm. With
     ``seeing_exposure="short"`` it sets the strength of one frozen, tilt-removed
     atmosphere snapshot selected by ``seeing_seed``.
+
+    ``sampling_aperture_diameter_mm`` replaces the entrance pupil diameter when
+    choosing the default field of view of point sources, so that systems with
+    different apertures can share one angular scale.
     """
 
     resolved_aperture = (aperture or ApertureSpec()).validated()
@@ -71,6 +76,13 @@ def compute_simulation(
         raise ValueError("seeing_exposure must be 'long' or 'short'")
     if not isinstance(seeing_seed, int) or seeing_seed < 0:
         raise ValueError("seeing_seed must be a non-negative integer")
+    if sampling_aperture_diameter_mm is None:
+        sampling_aperture_diameter_mm = entrance_pupil_diameter_mm
+    else:
+        _validate_positive_finite(
+            sampling_aperture_diameter_mm,
+            "sampling_aperture_diameter_mm",
+        )
     is_rgb = len(validated_channels) == 3
     default_representative_index = 1 if is_rgb else 0
     sampling_wavelength_nm = validated_channels[default_representative_index][0]
@@ -84,7 +96,7 @@ def compute_simulation(
         target_id,
         image_samples,
         image_dx_arcmin,
-        entrance_pupil_diameter_mm=entrance_pupil_diameter_mm,
+        entrance_pupil_diameter_mm=sampling_aperture_diameter_mm,
         wavelength_nm=sampling_wavelength_nm,
     )
     prysm_image_dx_um = _angular_dx_to_image_dx_um(
