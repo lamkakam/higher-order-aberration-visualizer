@@ -390,19 +390,24 @@ test('compares two systems side by side in advanced mode on desktop', async ({ p
   await waitForPrimaryImageReady(page);
   await startComparison(page);
 
+  const simulatedImageB = page
+    .getByRole('button', { name: 'Open enlarged System B: Simulated Image image' })
+    .getByRole('img');
+  const previousSrc = (await simulatedImageB.getAttribute('src')) ?? '';
   const systemB = page.getByRole('group', { name: 'System B', exact: true });
   await systemB.getByLabel('Aperture Diameter (mm)').fill('3');
   await systemB.getByLabel('Aperture Diameter (mm)').blur();
+  // The previous images stay visible until the debounced simulation starts.
+  await expect(simulatedImageB).not.toHaveAttribute('src', previousSrc, { timeout: 60_000 });
   await getResultViewer(page).getByRole('tab', { name: 'Wavefront Map' }).click();
 
-  const boxes = await Promise.all(
-    ['A', 'B'].map(async (systemId) => {
-      const image = page.getByRole('img', { name: `System ${systemId}: Rendered wavefront map` });
-      await expect(image).toBeVisible({ timeout: 60_000 });
-
-      return image.boundingBox();
-    })
+  const images = ['A', 'B'].map((systemId) =>
+    page.getByRole('img', { name: `System ${systemId}: Rendered wavefront map` })
   );
+  for (const image of images) {
+    await expect(image).toBeVisible({ timeout: 60_000 });
+  }
+  const boxes = await Promise.all(images.map((image) => image.boundingBox()));
   expect(boxes[0]?.y).toBe(boxes[1]?.y);
   expect(boxes[0]?.x).toBeLessThan(boxes[1]?.x ?? 0);
   await expectNoHorizontalOverflow(page);
