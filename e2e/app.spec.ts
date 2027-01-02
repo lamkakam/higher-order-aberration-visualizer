@@ -389,6 +389,38 @@ test('keeps the result viewer compact and sticky in advanced mode on small scree
   }
 });
 
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 360, height: 700 }
+]) {
+  test(`opens the privacy policy and about dialogs at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openAppAndAcceptTerms(page);
+    await waitForWorkerInitialization(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+
+    for (const [name, lastText] of [
+      ['Privacy Policy', 'This privacy policy is subject to change.'],
+      ['About', 'THE SOFTWARE IS PROVIDED "AS IS"']
+    ]) {
+      await page.getByRole('button', { name }).click();
+      const dialog = page.getByRole('dialog', { name });
+      await dialog.getByText(lastText).scrollIntoViewIfNeeded();
+      await expect(dialog.getByText(lastText)).toBeInViewport();
+      await expect(
+        dialog.evaluate((element) =>
+          [element, ...element.querySelectorAll('*')].every(
+            (child) => child.scrollWidth <= child.clientWidth || child.clientWidth === 0
+          )
+        )
+      ).resolves.toBe(true);
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole('combobox', { name: 'Language' })).toBeVisible();
+    }
+  });
+}
+
 async function startComparison(page: Page) {
   await page.getByRole('switch', { name: 'Compare two systems' }).click();
 

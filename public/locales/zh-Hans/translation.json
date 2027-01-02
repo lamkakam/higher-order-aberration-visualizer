@@ -32,6 +32,55 @@
     "fullTermsSuffix": "。完整条款目前仅提供英文版本。",
     "agree": "同意"
   },
+  "privacyPolicy": {
+    "title": "隐私政策",
+    "lastUpdated": "最后更新日期：2027 年 1 月 2 日",
+    "local": {
+      "title": "模拟内容只会留在您的设备上",
+      "body": "本应用完全在您的网页浏览器中运行，所有计算都在您自己的设备上进行。您输入的设置和生成的图像，都不会发送给开发者或任何服务器。"
+    },
+    "software": {
+      "title": "负责计算的软件",
+      "body": "本应用使用两款免费的开源工具，两者都在您的浏览器中运行：",
+      "pyodide": "Pyodide：让浏览器能够运行用 Python（一种常用的编程语言）编写的程序。",
+      "prysm": "prysm：计算光线通过眼睛、望远镜等光学系统时如何变化的 Python 工具。"
+    },
+    "cdn": {
+      "title": "从其他公司下载的文件",
+      "body": "本应用需要使用由第三方内容分发网络（CDN）提供的部分文件。CDN 是一种通过世界各地的计算机传送文件的服务。您的浏览器会直接从 CDN 下载这些文件，因此 CDN 可能会看到您的 IP 地址（用来识别您网络连接的一组号码），并可能将其记录下来。本应用使用以下 CDN：",
+      "jsdelivr": "jsDelivr（cdn.jsdelivr.net）：提供 Pyodide 及其所需的附加组件。",
+      "jsdelivrLink": "jsDelivr 隐私政策"
+    },
+    "hosting": {
+      "title": "托管本网站的公司",
+      "body": "本网站通过 GitHub Pages 和 Cloudflare Pages 提供。您访问的网站所属的托管公司也能看到您的 IP 地址，并可能将其记录下来。",
+      "githubLink": "GitHub 隐私声明",
+      "cloudflareLink": "Cloudflare 隐私政策"
+    },
+    "analytics": {
+      "title": "访客统计",
+      "body": "当您访问本网站的 Cloudflare Pages 版本时，Cloudflare Web Analytics 会统计页面浏览次数，并测量页面加载的表现。您的浏览器会从 Cloudflare（static.cloudflareinsights.com）下载一个小型脚本，并向 Cloudflare 发送页面网址、引导您前来的网站、浏览器、操作系统、设备类型、所在国家或地区，以及页面加载时间等数据。与任何网络连接一样，Cloudflare 能看到您的 IP 地址。Cloudflare 表示，这项服务不会使用 Cookie 或其他浏览器存储空间，也不会识别个别访客。您输入的设置和生成的图像不包括在内。",
+      "cloudflareLink": "关于 Cloudflare Web Analytics"
+    },
+    "storage": {
+      "title": "保存在浏览器中的数据",
+      "body": "本应用会保存您选择的语言、您同意使用条款的记录，以及部分应用文件的副本，让您下次访问时能顺利使用。您可以随时在浏览器设置中清除本网站的数据，将其删除。"
+    },
+    "changes": {
+      "title": "政策变更",
+      "body": "本隐私政策可能会有所变更。如有变更，将在此页面公布，并更新最后更新日期。"
+    },
+    "close": "关闭"
+  },
+  "about": {
+    "title": "关于",
+    "version": "版本 {{version}}",
+    "description": "本应用展示眼睛、望远镜等光学系统的缺陷，如何使您看到的图像变得模糊或变形。您可以调整设置，并比较模拟图像。除了常见的对焦误差，也包括较细微的误差，也就是高阶像差。",
+    "disclaimer": "本应用仅供教育和信息用途，并非医疗建议。",
+    "licenseTitle": "许可证",
+    "licenseNote": "许可证仅提供英文版本。",
+    "close": "关闭"
+  },
   "status": {
     "workerInitialization": "Web worker 初始化",
     "initializing": "正在初始化...",
