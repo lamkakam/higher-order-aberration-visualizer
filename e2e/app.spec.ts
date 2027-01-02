@@ -286,6 +286,23 @@ test('keeps the simulated image card sticky in basic mode on small screens', asy
   await expectPrimaryCardSticks(page);
 });
 
+test('keeps the header title and settings button on one row on small screens', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await openAppAndAcceptTerms(page);
+
+  const header = page.getByRole('banner');
+  const title = await header.getByText('Higher-Order Aberration Simulator').boundingBox();
+  const button = await header.getByRole('button', { name: 'Settings' }).boundingBox();
+  if (!title || !button) {
+    throw new Error('Header title or settings button is not visible');
+  }
+
+  expect(title.x + title.width).toBeLessThanOrEqual(button.x);
+  expect(title.y).toBeGreaterThanOrEqual(button.y);
+  expect(title.y + title.height).toBeLessThanOrEqual(button.y + button.height);
+  await expectNoHorizontalOverflow(page);
+});
+
 test('preserves card gutters without horizontal overflow on small dark screens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await openAppAndAcceptTerms(page);
