@@ -14,13 +14,17 @@ export function AppHeader({ onOpenSettings }: AppHeaderProps) {
 
   return (
     <AppBar position="static" color="default" elevation={0}>
-      <Toolbar sx={{ gap: 2, justifyContent: 'space-between', rowGap: 1, flexWrap: 'wrap' }}>
-        <Box sx={{ flex: '0 0 auto' }}>
-          <Typography component="p" variant="h6" noWrap>
+      <Toolbar sx={{ gap: { xs: 1, sm: 2 }, justifyContent: 'space-between' }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            component="p"
+            variant="h6"
+            sx={{ fontSize: 'clamp(0.8125rem, 3.8vw, 1.25rem)', lineHeight: 1.3 }}
+          >
             {t('app.name')}
           </Typography>
         </Box>
-        <Box sx={{ alignItems: 'center', display: 'flex', gap: 1.5 }}>
+        <Box sx={{ alignItems: 'center', display: 'flex', flexShrink: 0, gap: 1.5 }}>
           <Button aria-label={t('settings.open')} variant="contained" onClick={onOpenSettings}>
             {t('settings.open')}
           </Button>
