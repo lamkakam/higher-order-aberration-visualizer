@@ -32,6 +32,50 @@
     "fullTermsSuffix": " before continuing.",
     "agree": "Agree"
   },
+  "privacyPolicy": {
+    "title": "Privacy Policy",
+    "lastUpdated": "Last updated: January 2, 2027",
+    "local": {
+      "title": "Your simulations stay on your device",
+      "body": "This app runs entirely in your web browser. All calculations happen on your own device. The settings you enter and the images you create are not sent to the developer or to any server."
+    },
+    "software": {
+      "title": "The software that does the calculations",
+      "body": "The app uses two free, open-source tools, both running inside your browser:",
+      "pyodide": "Pyodide lets your browser run programs written in Python, a popular programming language.",
+      "prysm": "prysm is a Python toolkit that calculates how light behaves as it passes through optical systems, such as eyes and telescopes."
+    },
+    "cdn": {
+      "title": "Files downloaded from other companies",
+      "body": "To work, the app needs some files delivered by a third-party content delivery network (CDN): a service that delivers files from computers around the world. Your browser downloads these files directly from the CDN. As a result, your IP address (a number that identifies your internet connection) may be visible to the CDN, which may log it. This app uses the following CDN:",
+      "jsdelivr": "jsDelivr (cdn.jsdelivr.net): provides Pyodide and the add-ons it needs.",
+      "jsdelivrLink": "jsDelivr privacy policy"
+    },
+    "hosting": {
+      "title": "The companies that host this website",
+      "body": "This website is available through GitHub Pages and Cloudflare Pages. Whichever one you visit can also see your IP address and may log it.",
+      "githubLink": "GitHub privacy statement",
+      "cloudflareLink": "Cloudflare privacy policy"
+    },
+    "storage": {
+      "title": "What is saved in your browser",
+      "body": "The app saves your language, your agreement to the Terms of Use, and copies of some app files so that it works smoothly on your next visit. You can remove these at any time by clearing this site's data in your browser settings."
+    },
+    "changes": {
+      "title": "Changes to this policy",
+      "body": "This privacy policy is subject to change. Any changes will appear on this page with a new \"last updated\" date."
+    },
+    "close": "Close"
+  },
+  "about": {
+    "title": "About",
+    "version": "Version {{version}}",
+    "description": "This app shows how imperfections in an optical system, such as an eye or a telescope, can blur or distort what you see. Adjust the settings and compare the simulated images. It covers common focusing errors as well as subtler ones, known as higher-order aberrations.",
+    "disclaimer": "It is for education and information only, and is not medical advice.",
+    "licenseTitle": "License",
+    "licenseNote": "",
+    "close": "Close"
+  },
   "status": {
     "workerInitialization": "Worker initialization",
     "initializing": "Initializing...",
