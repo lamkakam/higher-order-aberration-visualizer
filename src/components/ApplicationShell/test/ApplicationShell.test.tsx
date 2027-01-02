@@ -1735,17 +1735,17 @@ it('does not show wavelength tabs in Basic Mode or Advanced Monochromatic mode',
   const user = userEvent.setup();
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
 
-  expect(screen.queryByRole('tab', { name: '550 nm' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('tab', { name: '656 nm' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('tab', { name: '486 nm' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: '550 nm (Green)' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: '656 nm (Red)' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: '486 nm (Blue)' })).not.toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Settings' }));
   await user.click(screen.getByRole('button', { name: 'Advanced' }));
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
-  expect(screen.queryByRole('tab', { name: '550 nm' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('tab', { name: '656 nm' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('tab', { name: '486 nm' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: '550 nm (Green)' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: '656 nm (Red)' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: '486 nm (Blue)' })).not.toBeInTheDocument();
 });
 
 it('shows wavelength tabs and sync controls in Advanced Polychromatic mode', async () => {
@@ -1760,9 +1760,9 @@ it('shows wavelength tabs and sync controls in Advanced Polychromatic mode', asy
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   await user.click(screen.getByRole('button', { name: 'Polychromatic' }));
 
-  expect(screen.getByRole('tab', { name: '550 nm' })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('tab', { name: '656 nm' })).toBeInTheDocument();
-  expect(screen.getByRole('tab', { name: '486 nm' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: '550 nm (Green)' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: '656 nm (Red)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: '486 nm (Blue)' })).toBeInTheDocument();
   expect(screen.getByRole('switch', { name: 'Sync wavelengths' })).toBeChecked();
   expect(screen.getByRole('button', { name: 'Reset all wavelengths' })).toBeInTheDocument();
 });
@@ -1787,11 +1787,11 @@ it('updates the displayed D/r0 value for the selected polychromatic wavelength t
   expect(screen.getByText('D/r₀ = 1.80')).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Polychromatic' }));
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
 
   expect(screen.getByText('D/r₀ = 2.09')).toBeInTheDocument();
 
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
 
   expect(screen.getByText('D/r₀ = 1.46')).toBeInTheDocument();
 });
@@ -1810,16 +1810,16 @@ it('syncs changed polychromatic coefficient values across wavelength tabs by def
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '1.000');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('1.000');
   await user.clear(screen.getByRole('textbox', { name: sphericalName }));
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '2.000');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('2.000');
 
-  await user.click(screen.getByRole('tab', { name: '550 nm' }));
+  await user.click(screen.getByRole('tab', { name: '550 nm (Green)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('2.000');
 });
 
@@ -1835,22 +1835,22 @@ it('leaves untouched polychromatic coefficients unchanged when syncing one coeff
   const defocusName = 'Defocus Z(2,0) coefficient';
   const sphericalName = 'Primary Spherical Aberration Z(4,0) coefficient';
   await user.click(screen.getByRole('switch', { name: 'Sync wavelengths' }));
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   await user.clear(screen.getByRole('textbox', { name: defocusName }));
   await user.type(screen.getByRole('textbox', { name: defocusName }), '1.500');
   fireEvent.blur(screen.getByRole('textbox', { name: defocusName }));
   await user.click(screen.getByRole('switch', { name: 'Sync wavelengths' }));
 
-  await user.click(screen.getByRole('tab', { name: '550 nm' }));
+  await user.click(screen.getByRole('tab', { name: '550 nm (Green)' }));
   await user.clear(screen.getByRole('textbox', { name: sphericalName }));
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '2.000');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('2.000');
   expect(screen.getByRole('textbox', { name: defocusName })).toHaveValue('1.500');
 
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('2.000');
   expect(screen.getByRole('textbox', { name: defocusName })).toHaveValue('0.000');
 });
@@ -1870,18 +1870,18 @@ it('keeps polychromatic wavelength aberration values independent when sync is of
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '1.000');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.000');
   await user.clear(screen.getByRole('textbox', { name: sphericalName }));
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '2.000');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.000');
 
-  await user.click(screen.getByRole('tab', { name: '550 nm' }));
+  await user.click(screen.getByRole('tab', { name: '550 nm (Green)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('1.000');
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('2.000');
 });
 
@@ -1899,13 +1899,13 @@ it('resets only the selected polychromatic wavelength when sync is on', async ()
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '1.250');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   await user.click(screen.getByRole('button', { name: 'Reset aberrations' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.000');
 
-  await user.click(screen.getByRole('tab', { name: '550 nm' }));
+  await user.click(screen.getByRole('tab', { name: '550 nm (Green)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('1.250');
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('1.250');
 });
 
@@ -1926,9 +1926,9 @@ it('resets all polychromatic wavelength coefficient values', async () => {
   await user.click(screen.getByRole('button', { name: 'Reset all wavelengths' }));
 
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.000');
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.000');
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.000');
 });
 
@@ -1953,7 +1953,7 @@ it('shares monochromatic aberration edits with the 550 nm polychromatic tab', as
 
   await user.click(screen.getByRole('button', { name: 'Monochromatic' }));
 
-  expect(screen.queryByRole('tab', { name: '550 nm' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: '550 nm (Green)' })).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('2.000');
 });
 
@@ -2054,7 +2054,7 @@ it('recomputes polychromatic diagnostics for the selected wavelength tab', async
   );
 
   computeConvolvedImage.mockClear();
-  fireEvent.click(screen.getByRole('tab', { name: '656 nm' }));
+  fireEvent.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300);
@@ -2099,12 +2099,12 @@ it('converts polychromatic zernike textbox values using the selected wavelength 
   await user.click(screen.getByRole('switch', { name: 'Sync wavelengths' }));
 
   const sphericalName = 'Primary Spherical Aberration Z(4,0) coefficient';
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
   await user.clear(screen.getByRole('textbox', { name: sphericalName }));
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '1.00');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   await user.clear(screen.getByRole('textbox', { name: sphericalName }));
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '1.00');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
@@ -2117,7 +2117,7 @@ it('converts polychromatic zernike textbox values using the selected wavelength 
 
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.656');
 
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
 
   expect(screen.getByRole('textbox', { name: sphericalName })).toHaveValue('0.486');
 });
@@ -3253,25 +3253,24 @@ it('shows independent approximate Strehl ratios for each polychromatic wavelengt
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '0.10');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '656 nm' }));
+  await user.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
   await user.clear(screen.getByRole('textbox', { name: sphericalName }));
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '0.20');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
-  await user.click(screen.getByRole('tab', { name: '486 nm' }));
+  await user.click(screen.getByRole('tab', { name: '486 nm (Blue)' }));
   await user.clear(screen.getByRole('textbox', { name: sphericalName }));
   await user.type(screen.getByRole('textbox', { name: sphericalName }), '0.30');
   fireEvent.blur(screen.getByRole('textbox', { name: sphericalName }));
 
   const card = within(screen.getByRole('region', { name: 'Simulation Results' }));
 
-  expect(card.getByText('550 nm: 67.4%')).toBeInTheDocument();
-  expect(card.getByText('656 nm: 20.6%')).toBeInTheDocument();
-  expect(card.getByText('486 nm: 2.9%')).toBeInTheDocument();
-  expect(card.getAllByRole('separator')).toHaveLength(2);
+  expect(card.getByText('G: 67.4%')).toBeInTheDocument();
+  expect(card.getByText('R: 20.6%')).toBeInTheDocument();
+  expect(card.getByText('B: 2.9%')).toBeInTheDocument();
 });
 
-it('wraps small-screen polychromatic approximate Strehl ratios inside the result viewer', async () => {
+it('shows small-screen polychromatic approximate Strehl ratios inside the result viewer', async () => {
   const user = userEvent.setup();
   setMatchesSm(false);
   render(<ApplicationShell workerClient={createMockWorkerClient()} />);
@@ -3282,15 +3281,11 @@ it('wraps small-screen polychromatic approximate Strehl ratios inside the result
   await user.click(screen.getByRole('button', { name: 'Polychromatic' }));
 
   const card = within(screen.getByRole('region', { name: 'Simulation Results' }));
-  const strehlLabel = card.getByText('Approx. Strehl:');
-  const strehlBlock = strehlLabel.parentElement;
-  expect(strehlBlock).not.toBeNull();
 
   expect(card.getAllByText('Approx. Strehl:')).toHaveLength(1);
-  expect(card.getAllByText('550 nm: 100.0%')).toHaveLength(1);
-  expect(card.getAllByText('656 nm: 100.0%')).toHaveLength(1);
-  expect(card.getAllByText('486 nm: 100.0%')).toHaveLength(1);
-  expect(strehlBlock).toHaveStyle({ flexWrap: 'wrap', overflowX: 'visible' });
+  expect(card.getAllByText('G: 100.0%')).toHaveLength(1);
+  expect(card.getAllByText('R: 100.0%')).toHaveLength(1);
+  expect(card.getAllByText('B: 100.0%')).toHaveLength(1);
 });
 
 it('does not show the approximate Strehl ratio in basic mode', () => {

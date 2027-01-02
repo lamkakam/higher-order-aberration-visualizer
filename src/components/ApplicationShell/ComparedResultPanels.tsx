@@ -50,7 +50,7 @@ export function ComparedResultPanels({ panelId, results }: ComparedResultPanelsP
       }}
     >
       {entries.map(({ altText, caption, panel, strehlContent, systemId }) => (
-        <Stack key={systemId} spacing={1}>
+        <Stack key={systemId} spacing={1} useFlexGap>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <SystemBadge systemId={systemId} />
             <Typography variant="subtitle2" component="h3">
@@ -63,7 +63,10 @@ export function ComparedResultPanels({ panelId, results }: ComparedResultPanelsP
             title={t('comparison.label', { system: systemId, label: panel.title })}
             enlargedGroup={{ title: panel.title, images: enlargedImages }}
           />
-          {strehlContent}
+          {strehlContent ? (
+            // Bottom-aligned because only system A has the label; the container sizes the chips.
+            <Box sx={{ containerType: 'inline-size', mt: 'auto' }}>{strehlContent}</Box>
+          ) : undefined}
         </Stack>
       ))}
     </Box>

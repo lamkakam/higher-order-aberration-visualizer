@@ -201,7 +201,7 @@ it('syncs wavelengths separately for each system', async () => {
   commitText(getComaTextbox('A'), '0.1');
   commitText(getComaTextbox('B'), '0.2');
 
-  fireEvent.click(screen.getByRole('tab', { name: '656 nm' }));
+  fireEvent.click(screen.getByRole('tab', { name: '656 nm (Red)' }));
 
   expect(getComaTextbox('A')).toHaveValue('0.100');
   expect(getComaTextbox('B')).toHaveValue('0.000');
@@ -214,7 +214,8 @@ it('shows one result type at a time on shared scales in advanced mode', async ()
   const sharedUrl = (name: string) => `data:image/png;base64,${window.btoa(name)}`;
 
   expect(screen.queryByAltText(/wavefront map/)).not.toBeInTheDocument();
-  expect(screen.getAllByText('Approx. Strehl: 100.0%')).toHaveLength(2);
+  expect(screen.getAllByText('Approx. Strehl: 100.0%')).toHaveLength(1);
+  expect(screen.getAllByText('100.0%')).toHaveLength(1);
 
   await user.click(screen.getByRole('tab', { name: 'Wavefront Map' }));
 

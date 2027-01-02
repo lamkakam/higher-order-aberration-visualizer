@@ -102,6 +102,11 @@
     "monochromatic": "单色",
     "polychromatic": "多色",
     "polychromaticWavelength": "波长",
+    "wavelengthTab": {
+      "486": "486 nm（蓝）",
+      "550": "550 nm（绿）",
+      "656": "656 nm（红）"
+    },
     "legendUnit": "图例单位",
     "wave": "波长",
     "micron": "微米"

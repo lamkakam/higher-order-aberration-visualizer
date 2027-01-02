@@ -102,6 +102,11 @@
     "monochromatic": "Monochromatic",
     "polychromatic": "Polychromatic",
     "polychromaticWavelength": "Wavelengths",
+    "wavelengthTab": {
+      "486": "486 nm (Blue)",
+      "550": "550 nm (Green)",
+      "656": "656 nm (Red)"
+    },
     "legendUnit": "Legend Unit",
     "wave": "Wave",
     "micron": "Micron"

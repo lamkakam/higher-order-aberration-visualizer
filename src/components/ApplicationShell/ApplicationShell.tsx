@@ -64,13 +64,11 @@ export function ApplicationShell({ workerClient }: ApplicationShellProps) {
     simulation.diagnostics.messageKey !== undefined
       ? t(simulation.diagnostics.messageKey, { defaultValue: simulation.diagnostics.message })
       : simulation.diagnostics.message;
-  const shouldWrapPolychromaticStrehl =
-    simulation.isPolychromatic && (resultLayout === 'compact' || simulation.isComparing);
-  const renderStrehlContent = ({ state }: SimulatedSystem) =>
+  const renderStrehlContent = ({ id, state }: SimulatedSystem) =>
     displayMode === 'advanced' ? (
       <ApproximateStrehlSummary
         isPolychromatic={simulation.isPolychromatic}
-        shouldWrapPolychromaticStrehl={shouldWrapPolychromaticStrehl}
+        showLabel={id === 'A'}
         simulationWavelengths={simulation.simulationWavelengths}
         zernikeCoefficientsByWavelength={state.zernikeCoefficientsByWavelength}
       />

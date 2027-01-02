@@ -66,7 +66,12 @@ export function AberrationControlsPanel({
         }}
       >
         {spectralWavelengths.map((wavelength) => (
-          <Tab key={wavelength} label={`${wavelength} nm`} value={wavelength} />
+          <Tab
+            key={wavelength}
+            label={t(`opticalSystem.wavelengthTab.${wavelength}`)}
+            value={wavelength}
+            sx={{ flexShrink: 1, minWidth: 0, px: { xs: 0.5, sm: 2 }, textTransform: 'none' }}
+          />
         ))}
       </Tabs>
       {slidersCard}
